@@ -18,7 +18,7 @@ El mundo es una **maqueta de arcilla blanca** vista en isométrico. Todo es blan
 - **Subtítulos**: texto tinta 800 con halo blanco suave (sin píldora, para que la maqueta se vea), centrado **sobre la línea del tercio inferior** (y = 1280 de 1920), 3–4 palabras, minúscula. Nunca pegados al borde inferior. Tarjetas y datos van por encima o por debajo de esa franja, nunca encima del subtítulo.
 
 - **Composición**: lo importante de cada toma va por encima del tercio inferior; debajo solo piso de la maqueta y tarjetas.
-- **SFX**: pocos y suaves, ~10 dB bajo la voz (`--sfx-gain 0.3`): `tok` cuando una pieza se apoya, `pop` en tildes/cotas, whoosh corto en cada corte, `chime` solo en el dato final.
+- **SFX**: pocos y suaves, ~10 dB bajo la voz. render.py ya agacha los SFX cuando habla la voz (sidechain) y usa `--sfx-gain 0.6` por defecto; nada fuerte en los primeros 2 s (Bruno: al principio tapaban la voz): `tok` cuando una pieza se apoya, `pop` en tildes/cotas, whoosh corto en cada corte, `chime` solo en el dato final.
 
 ## Pendiente
 - Logo y color real de OP.
@@ -45,4 +45,18 @@ Prueba de referencia: `estilo/prueba-plumilla-2/`.
 - Render ~2 s por segundo de video.
 
 ## Logo (nuevo, 24/11/2026)
-`marca/logo-op-nuevo.png` (PNG sin fondo, negro): isotipo de círculos concéntricos con punto central + "OP Sistemas". Sobre fondos oscuros o de color se usa en blanco (se tiñe en el render). El `marca/logo.png` anterior es solo el isotipo viejo: no usar.
+`marca/logo-op-nuevo.png` (PNG sin fondo, negro): isotipo de círculos concéntricos con punto central + "OP Sistemas". **El logo (y el isotipo) va SIEMPRE en negro o en blanco, nunca en azul ni en otro color** (regla de Bruno): negro sobre fondos claros, blanco sobre oscuros o de color (se tiñe en el render). El `marca/logo.png` anterior es solo el isotipo viejo: no usar.
+
+## Maqueta blanca (aprobada 24/11)
+Islas tipo maqueta blanca flotando sobre fondo claro, conectadas por **líneas blancas con resplandor azul suave** y puntos de luz que viajan (opción B, elegida 2/12). Productos (puerta, mueble, abertura/vidrio) en azul pleno; isotipo, etiquetas y titulares en blanco y negro, sin halos azules en el logo. Prueba: `estilo/prueba-maqueta-azul/`. Uso: red completa = presentación de marca; videos del día a día = una sola isla en primer plano. Sin 3D (motor iso.js), ~35 s de render cada 5 s.
+
+## Noche en corte (aprobada 24/11) — ESTILO PRINCIPAL desde el 07 (2/12: "me gusta mucho más que todos los otros")
+Ambiente cortado tipo maqueta sobre fondo azul noche; arranca apagado y frío, se prende una lámpara (luz cálida, multiply + screen), la cámara se acerca al producto. Paleta más rica: cálidos (madera, ámbar) contra fríos (afuera, vidrio). Cotas/etiquetas en líneas blancas finas; logo en blanco. Ideal para confort (frío, ruido, condensación). Prueba: `estilo/prueba-noche-corte/`.
+
+### Receta del 07 (plantilla para los próximos)
+- Plano secuencia sobre un departamento en corte (keyframes de cámara: escala + punto del mundo + posición en pantalla), con 1–2 cortes duros a primeros planos 2D (vaso, sección del DVH) con destello suave.
+- Luz: mapa de luz a media resolución (multiply) con ambiente azul de amanecer + luces cálidas por ambiente que se prenden cuando la voz los nombra (+ click suave); resplandor screen en las lámparas.
+- Partículas (vapor, aire) en screen; aire fresco = líneas blancas con resplandor azul (estilo B).
+- Esquemas técnicos en 2D: fondo partido frío/cálido, rótulos DM Sans 800 + subtítulo 500.
+- Subtítulos blancos con halo oscuro, palabras clave en celeste [150,192,255]. Logo blanco chico arriba a la derecha.
+- Ojo con la proyección iso: objetos con el mismo (x−y) que el foco quedan delante en los primeros planos (la lámpara tapaba la ventana).

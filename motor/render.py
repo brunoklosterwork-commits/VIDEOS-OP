@@ -86,7 +86,10 @@ def video(html, dur, out, voz=None, sfx=None, sfx_gain=1.0):
         os.replace(tmp, out); return
     ins = ['-i', str(tmp), '-i', voz] + (['-i', sfx] if sfx else [])
     if sfx:
-        fc = f'[1:a]aresample=48000[v];[2:a]volume={sfx_gain}[s];[v][s]amix=inputs=2:duration=longest:normalize=0,loudnorm=I=-14:TP=-1:LRA=11[a]'
+        # los SFX se agachan solos cuando habla la voz (sidechain), así nunca la tapan
+        fc = (f'[1:a]aresample=48000,asplit=2[v][vk];[2:a]aresample=48000,volume={sfx_gain}[s0];'
+              '[s0][vk]sidechaincompress=threshold=0.015:ratio=8:attack=10:release=400[s];'
+              '[v][s]amix=inputs=2:duration=longest:normalize=0,loudnorm=I=-14:TP=-1:LRA=11[a]')
     else:
         fc = '[1:a]aresample=48000,loudnorm=I=-14:TP=-1:LRA=11[a]'
     subprocess.run(['ffmpeg', '-v', 'error', '-y', *ins, '-filter_complex', fc, '-map', '0:v', '-map', '[a]', '-c:v', 'copy',
@@ -100,7 +103,7 @@ if __name__ == '__main__':
     sub = ap.add_subparsers(dest='modo', required=True)
     s = sub.add_parser('stills'); s.add_argument('html'); s.add_argument('tiempos', nargs='+', type=float)
     v = sub.add_parser('video'); v.add_argument('html'); v.add_argument('duracion', type=float)
-    v.add_argument('--out', default='salida.mp4'); v.add_argument('--voz'); v.add_argument('--sfx'); v.add_argument('--sfx-gain', type=float, default=1.0)
+    v.add_argument('--out', default='salida.mp4'); v.add_argument('--voz'); v.add_argument('--sfx'); v.add_argument('--sfx-gain', type=float, default=0.6)
     a = ap.parse_args()
     if a.modo == 'stills':
         stills(a.html, a.tiempos)

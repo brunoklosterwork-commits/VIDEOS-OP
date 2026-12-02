@@ -4,213 +4,430 @@
 </head><body>
 <canvas id="c" width="1080" height="1920"></canvas>
 <script type="module">
-import { crear, PAPEL, TINTA, AZUL, W, H } from '../../motor/plumilla.js';
-import { PAL, ease, easeOut, rebote, k, cargarTiempos, subtitulos, dibujarSub, marca, titular } from '../../motor/op.js';
+// 07 · La ventana que llora — estilo "noche en corte".
+// Un departamento cortado como maqueta, al amanecer. Las luces de cada ambiente se
+// prenden cuando la voz los nombra; el vapor viaja hasta la ventana y se hace gotas.
+import { Escena } from '../../motor/iso.js';
+import { PAL, W, H, ease, easeOut, rebote, k, cargarTiempos, subtitulos, dibujarSub } from '../../motor/op.js';
 
-const cv = document.getElementById('c'), ctx = cv.getContext('2d'), P = crear(ctx);
-PAL.tinta = TINTA; PAL.tintaSuave = '#6f6a62'; PAL.halo = PAPEL; PAL.acento = [36, 86, 214]; PAL.acentoClaro = [36, 86, 214];
-let T, SUBS, F, E, DUR;
-// momentos finos dentro de las frases (de los silencios del audio)
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const lerp = (a, b, u) => a + (b - a) * u;
+const FRIO = [130, 175, 255], CALIDO = [255, 178, 100], ROJO = [255, 72, 98];
+PAL.tinta = '#ffffff'; PAL.halo = 'rgba(4,7,14,0.92)'; PAL.acento = [150, 192, 255];
+
+let T, SUBS, DUR;
 const M = { rompiendo: 2.54, aire: 3.96, cocinas: 6.44, banas: 7.35, dormis: 8.05, vapor: 8.78, toca: 10.61, vaso: 13.2,
   solucion: 15.27, ventila: 16.37, cambias: 18.34, doble: 19.58, tibio: 21.2, casiNo: 23.26, guarda: 24.91 };
 async function init() {
   const fr = (await (await fetch('frases.txt')).text()).trim().split('\n');
-  T = await cargarTiempos(fr); SUBS = subtitulos(T); F = i => T[i][0]; E = i => T[i][1]; DUR = E(7) + 1.6; window.DUR = DUR;
+  T = await cargarTiempos(fr); SUBS = subtitulos(T); DUR = T[7][1] + 1.6; window.DUR = DUR;
 }
-const e = ease;
-function rnd(s) { const x = Math.sin(s * 91.7) * 43758.5453; return x - Math.floor(x); }
-function camara(t, t0, t1, zoom = 0.05, dx = 30, piv = [540, 860]) {
-  const p = e(k(t, t0, t1 - t0)), z = 1 + zoom * p;
-  ctx.translate(piv[0] + dx * (p - 0.5), piv[1]); ctx.scale(z, z); ctx.translate(-piv[0], -piv[1]);
+const logo = new Image(); logo.src = '../../marca/logo-op-nuevo.png';
+let logoB = null;
+function blanquear() {
+  const c = document.createElement('canvas'); c.width = logo.width; c.height = logo.height; const g = c.getContext('2d');
+  g.drawImage(logo, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); logoB = c;
 }
-// gota de tinta sobre el vidrio: cuerpo + brillo de papel; 'cae' estira un hilo hacia abajo
-function gota(x, y, r, p, cae = 0, color = TINTA) {
-  if (p <= 0) return;
-  const s = rebote(Math.min(1, p));
-  if (cae > 0) P.linea(x, y, x, y + cae, 1, Math.max(2, r * 0.45), color);
-  ctx.save(); ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(x, y + cae, r * s * 0.8, r * s, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = PAPEL; ctx.beginPath(); ctx.arc(x - r * 0.25 * s, y + cae - r * 0.3 * s, r * 0.22 * s, 0, 7); ctx.fill(); ctx.restore();
-}
-// gotas repartidas en un rectángulo; 'cuantas' 0..1 cuántas se ven; 'seca' 0..1 se van evaporando
-function gotas(x, y, w, h, t, t0, { n = 34, seca = 0, color = TINTA, sem = 1 } = {}) {
-  for (let i = 0; i < n; i++) {
-    const gx = x + 20 + rnd(i * 3 + sem) * (w - 40), gy = y + 20 + rnd(i * 7 + sem) * (h - 60), r = 7 + rnd(i * 11 + sem) * 11;
-    const p = k(t, t0 + i * 0.045, 0.35) * (1 - k(seca, i / n * 0.7, 0.3));
-    const cae = i % 5 === 0 ? Math.min(90, Math.max(0, (t - t0 - 1.2 - i * 0.03) * 40)) : 0;
-    gota(gx, gy, r, p, cae, color);
-  }
-}
-// vapor: línea ondulada que avanza de a a b
-function vapor(a, b, t, t0, { amp = 18, ancho = 3, color = TINTA } = {}) {
-  const p = e(k(t, t0, 1.2));
-  if (p <= 0) return;
-  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L;
-  ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = ancho; ctx.lineCap = 'round'; ctx.beginPath();
-  for (let i = 0; i <= 60 * p; i++) {
-    const s = i / 60 * L, w = Math.sin(s / 34 - t * 5) * amp;
-    const x = a[0] + ux * s - uy * w, y = a[1] + uy * s + ux * w;
-    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-  }
-  ctx.stroke(); ctx.restore();
-}
-function copo(x, y, r, p) { for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; P.linea(x - Math.cos(a) * r, y - Math.sin(a) * r, x + Math.cos(a) * r, y + Math.sin(a) * r, p, 3.5); } }
-function pildora(x, y, txt, p, azul = true) {
-  if (p <= 0) return;
-  const s = rebote(p);
-  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.font = '800 46px "DM Sans"';
-  const tw = ctx.measureText(txt).width + 50;
-  ctx.fillStyle = azul ? AZUL : PAPEL; ctx.fillRect(-tw / 2, -38, tw, 76);
-  if (!azul) { ctx.strokeStyle = TINTA; ctx.lineWidth = 4; ctx.strokeRect(-tw / 2, -38, tw, 76); }
-  ctx.fillStyle = azul ? PAPEL : TINTA; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, 0, 3); ctx.restore();
+function rnd(s) { const x = Math.sin(s * 91.7 + 13.1) * 43758.5453; return x - Math.floor(x); }
+
+// ---------------- cámara: un solo plano secuencia con keyframes ----------------
+const VEN = [5.8, -0.1, 1.55];             // centro de la ventana
+const CASA = [4.0, 3.0, 0.6];
+const KF = [ // [t, escala, punto del mundo, posición en pantalla, duración del movimiento]
+  [0, 250, VEN, [540, 760], 0],
+  [M.rompiendo + 0.1, 92, CASA, [540, 720], 1.4],
+  [M.cocinas - 0.15, 165, [1.4, 1.6, 0.9], [540, 720], 0.6],
+  [M.banas - 0.15, 165, [1.2, 4.5, 0.9], [540, 720], 0.6],
+  [M.dormis - 0.15, 160, [6.0, 4.4, 0.5], [540, 720], 0.6],
+  [M.vapor, 100, [4.2, 2.4, 0.8], [540, 740], 0.9],
+  [M.toca - 0.1, 270, [5.8, 0.0, 1.55], [540, 740], 1.0],
+  [M.solucion - 0.05, 150, [5.6, 1.2, 1.1], [540, 760], 0.9],
+  [M.cambias - 0.1, 300, VEN, [540, 720], 1.0],
+  [M.guarda - 0.1, 110, [5.0, 2.0, 0.8], [540, 720], 1.0],
+];
+function cam(t) {
+  let i = 0; while (i + 1 < KF.length && t >= KF[i + 1][0]) i++;
+  const a = KF[i - 1] || KF[0], b = KF[i];
+  const u = i === 0 ? 1 : ease(k(t, b[0], b[4]));
+  const hold = Math.max(0, t - (b[0] + b[4]));
+  const s = Math.exp(lerp(Math.log(a[1]), Math.log(b[1]), u)) * (1 + 0.012 * hold);  // zoom lento al quedarse
+  const P = [0, 1, 2].map(j => lerp(a[2][j], b[2][j], u));
+  const S = [lerp(a[3][0], b[3][0], u) + 6 * Math.sin(t * 0.4), lerp(a[3][1], b[3][1], u)];
+  const C = Math.cos(Math.PI / 6);
+  return { escala: s, ox: S[0] - (P[0] - P[1]) * C * s, oy: S[1] - ((P[0] + P[1]) * 0.5 - P[2]) * s };
 }
 
-// ---------- tomas ----------
-function tomaGotas(t) { // gancho: la ventana "llora"
-  ctx.save(); camara(t, 0, M.cocinas, 0.08, -20, [540, 860]);
-  P.rayar(P.rect(0, 1180, W, 110), 0.06, 28, { prog: e(k(t, 0.1, 0.8)), semilla: 3, curva: 80, ancho: 1.6 });
-  P.ventana(170, 560, 740, 600, -0.6, t, { sem: 1 });
-  gotas(220, 610, 640, 500, t, 0.15, { n: 40 });
-  ctx.restore();
-  if (t < M.aire) titular(ctx, [['¿Tu ventana', 0], ['llora?', 1]], t, 0.05);
-  else titular(ctx, [['El problema:', 0], ['el aire', 1]], t, M.aire);
-  pildora(540, 470, 'no está rota', k(t, M.rompiendo + 0.3, 0.4) * (1 - k(t, M.aire, 0.3)), false);
+// ---------------- estado ----------------
+const luzOn = (t0) => t => ease(k(t, t0, 0.25)) * (t > t0 + 0.05 && t < t0 + 0.1 ? 0.5 : 1);
+const LUCES = [ // [punto, color, radio, cuándo se prende]
+  { p: [3.5, 0.45, 1.7], c: [255, 214, 165], r: 4.6, on: luzOn(4.5) },  // living (lámpara de pie)
+  { p: [1.4, 1.5, 2.1], c: [255, 205, 150], r: 3.2, on: luzOn(M.cocinas - 0.1) }, // cocina (colgante)
+  { p: [1.4, 4.5, 2.3], c: [225, 235, 255], r: 3.0, on: luzOn(M.banas - 0.1) },   // baño
+  { p: [7.5, 5.4, 0.85], c: [255, 196, 140], r: 3.0, on: luzOn(M.dormis - 0.1) }, // velador
+];
+const apertura = t => ease(k(t, M.ventila, 0.8)) * (1 - ease(k(t, M.cambias - 0.4, 0.6)));
+function nivelGotas(t) {
+  let n = 0.62 * ease(k(t, 0.15, 2.2));
+  n += 0.38 * ease(k(t, M.toca + 0.6, 1.8));
+  n -= 0.4 * ease(k(t, M.ventila + 0.5, 1.4));
+  n += 0.35 * ease(k(t, M.cambias - 0.3, 0.4)); // vuelve a la ventana vieja para comparar
+  n -= 0.95 * ease(k(t, M.tibio + 0.4, 2.0));
+  return Math.max(0, n);
 }
-function tomaVapor(t) { // cocinás, te bañás, dormís -> vapor hacia la ventana
-  const t0 = M.cocinas;
-  ctx.save(); camara(t, t0, M.toca, 0.05, 30);
-  P.ventana(640, 600, 360, 520, t0 - 1, t, { sem: 2 });
-  gotas(670, 640, 300, 420, t, M.vapor + 0.4, { n: 14, sem: 5 });
-  // olla
-  const o = e(k(t, t0, 0.5));
-  if (o > 0) {
-    P.contorno(c => { c.moveTo(90, 610); c.lineTo(90, 700); c.quadraticCurveTo(90, 730, 120, 730); c.lineTo(290, 730); c.quadraticCurveTo(320, 730, 320, 700); c.lineTo(320, 610); }, { prog: o, ancho: 5 });
-    P.negro(P.rect(70, 600, 270, 14), o); P.negro(P.rect(330, 640, 40, 12), o);
-    P.rayar(P.rect(92, 650, 226, 78), -0.7, 9, { prog: o, semilla: 11 });
-    for (let i = 0; i < 3; i++) vapor([140 + i * 60, 590], [640, 760 + i * 40], t, t0 + 0.3 + i * 0.1, { amp: 14 });
-  }
-  // ducha
-  const d = e(k(t, M.banas, 0.5));
-  if (d > 0) {
-    P.negro(c => { c.ellipse(200, 860, 80, 26, 0, 0, Math.PI * 2); }, d); P.linea(200, 834, 200, 790, d, 8); P.linea(200, 790, 320, 790, d, 8);
-    for (let i = 0; i < 7; i++) P.linea(140 + i * 20, 900, 130 + i * 22, 900 + 90 * d, d, 2.5);
-    for (let i = 0; i < 2; i++) vapor([260, 880 + i * 30], [640, 880 + i * 50], t, M.banas + 0.3 + i * 0.1, { amp: 14 });
-  }
-  // dormís: cama y "zzz"
-  const z = e(k(t, M.dormis, 0.5));
-  if (z > 0) {
-    P.contorno(P.rect(80, 1060, 280, 80), { prog: z, ancho: 5 }); P.negro(P.rect(80, 1040, 70, 40), z);
-    P.rayar(P.rect(150, 1062, 208, 76), 0.6, 10, { prog: z, semilla: 21 });
-    ctx.save(); ctx.globalAlpha = z; ctx.fillStyle = TINTA; ctx.font = '800 46px "DM Sans"'; ctx.fillText('z', 300, 1010 - Math.sin(t * 2) * 6); ctx.font = '800 34px "DM Sans"'; ctx.fillText('z', 335, 970 - Math.sin(t * 2 + 1) * 6); ctx.restore();
-    vapor([340, 1040], [640, 1000], t, M.dormis + 0.3, { amp: 14 });
+
+const PARED = [214, 206, 194], PARED2 = [200, 192, 180], CORTE = [245, 240, 232], ALU = [52, 56, 64];
+const MADERA = [150, 108, 74], BALDOSA = [196, 198, 202], MELA = [238, 234, 226];
+
+function departamento(e, t) {
+  // losa y pisos
+  e.caja(-0.25, -0.25, -0.35, 8.5, 6.5, 0.35, { color: [80, 84, 94], suelo: true });
+  e.caja(0, 0, 0, 3, 3, 0.04, { color: BALDOSA, suelo: true });
+  e.caja(0, 3, 0, 3, 3, 0.04, { color: [214, 218, 224], suelo: true });
+  e.caja(3, 0, 0, 5, 6, 0.04, { color: MADERA, suelo: true });
+  e.caja(4.3, 0.9, 0.04, 2.6, 1.6, 0.01, { color: [176, 160, 140], suelo: true }); // alfombra
+  // paredes del fondo
+  const P = { color: PARED, prof: -10 };
+  e.caja(-0.2, -0.2, 0, 5.0, 0.2, 2.6, P);
+  e.caja(4.8, -0.2, 0, 2.0, 0.2, 0.85, P);
+  e.caja(4.8, -0.2, 2.25, 2.0, 0.2, 0.35, P);
+  e.caja(6.8, -0.2, 0, 1.2, 0.2, 2.6, P);
+  e.caja(-0.2, 0, 0, 0.2, 6, 2.6, { color: PARED2, prof: -11 });
+  e.caja(-0.2, -0.2, 2.6, 8.2, 0.2, 0.03, { color: CORTE, prof: -9 });
+  e.caja(-0.2, 0, 2.6, 0.2, 6, 0.03, { color: CORTE, prof: -9 });
+  // tabiques bajos (corte)
+  const tb = (x, y, w, d, prof) => e.caja(x, y, 0, w, d, 0.6, { color: CORTE, prof });
+  tb(0, 2.95, 3, 0.1, 4.5);
+  tb(3.0, 2.95, 0.6, 0.1, 6.4);
+  tb(4.4, 2.95, 3.6, 0.1, 9.2);
+  tb(2.95, 0, 0.1, 1.6, 3.8);
+  tb(2.95, 2.4, 0.1, 0.6, 5.7);
+  tb(2.95, 3.05, 0.1, 1.35, 6.7);
+  tb(2.95, 5.2, 0.1, 0.8, 8.6);
+  // paredes delanteras cortadas
+  e.caja(0, 6, 0, 8, 0.2, 0.3, { color: CORTE, prof: 50 });
+  e.caja(8, -0.2, 0, 0.2, 6.4, 0.3, { color: CORTE, prof: 51 });
+
+  // cocina: bajo mesada y alacena de melamina, anafe, olla
+  e.caja(0, 0.15, 0, 0.7, 2.7, 0.88, { color: MELA });
+  e.caja(0, 0.12, 0.88, 0.75, 2.76, 0.05, { color: [70, 70, 76], prof: 2.2 });
+  e.caja(0.12, 1.05, 0.93, 0.5, 0.6, 0.02, { color: [30, 30, 34], prof: 2.3 });
+  e.caja(0.2, 1.12, 0.95, 0.36, 0.42, 0.26, { color: [150, 154, 162], prof: 2.4 });   // olla
+  e.caja(0.18, 1.1, 1.21, 0.4, 0.46, 0.03, { color: [170, 174, 182], prof: 2.5 });
+  e.caja(0, 0.15, 1.6, 0.36, 2.7, 0.72, { color: MELA, prof: 2.6 });
+  // colgante de la cocina
+  e.esfera(1.4, 1.5, 1.95, 0.16, { color: LUCES[1].on(t) > 0.5 ? [255, 226, 180] : [120, 120, 124], sombra: false });
+
+  // baño: ducha con mampara, inodoro, vanitory
+  e.caja(0, 4.7, 0, 1.25, 1.25, 0.07, { color: [235, 238, 242] });
+  e.caja(1.25, 4.7, 0, 0.03, 1.25, 2.0, { color: [190, 215, 240], opac: 0.35, prof: 9 });
+  e.caja(0.02, 5.2, 1.7, 0.1, 0.1, 0.1, { color: [180, 184, 190], prof: 6 });
+  e.caja(0.1, 3.35, 0, 0.55, 0.45, 0.42, { color: [245, 246, 248] });
+  e.caja(0.05, 3.35, 0.42, 0.18, 0.45, 0.4, { color: [245, 246, 248] });
+  e.caja(0, 4.0, 0, 0.55, 0.6, 0.85, { color: MELA, prof: 5.0 });
+
+  // living: sillón, mesa ratona, lámpara de pie
+  e.caja(4.4, 2.1, 0.04, 2.5, 0.8, 0.42, { color: [92, 100, 116] });
+  e.caja(4.4, 2.62, 0.04, 2.5, 0.28, 0.85, { color: [84, 92, 108], prof: 7.8 });
+  e.caja(5.0, 1.2, 0.04, 1.2, 0.6, 0.36, { color: [60, 52, 46] });
+  e.caja(3.48, 0.43, 0.04, 0.05, 0.05, 1.5, { color: [40, 40, 44], prof: 4.2 });
+  e.esfera(3.5, 0.45, 1.5, 0.22, { color: LUCES[0].on(t) > 0.5 ? [255, 224, 176] : [130, 128, 126], sombra: false });
+
+  // dormitorio: placard de melamina, cama, mesa de luz
+  e.caja(3.05, 3.3, 0, 0.6, 2.5, 2.1, { color: MELA, prof: 9.3 });
+  e.caja(3.65, 4.53, 0.2, 0.01, 0.04, 1.6, { color: [200, 194, 184], prof: 9.4 });
+  e.caja(5.3, 3.05, 0, 2.2, 0.14, 0.95, { color: [120, 96, 74], prof: 9.5 });
+  e.caja(5.3, 3.19, 0, 2.2, 2.3, 0.45, { color: [236, 236, 240] });
+  e.caja(5.45, 3.3, 0.45, 1.9, 0.5, 0.16, { color: [246, 246, 250], prof: 10.5 });
+  e.caja(5.3, 4.0, 0.45, 2.2, 1.5, 0.07, { color: [92, 112, 150], prof: 11 });
+  e.caja(7.55, 3.1, 0, 0.4, 0.45, 0.55, { color: MELA, prof: 10.4 });
+  e.esfera(7.75, 3.32, 0.55, 0.13, { color: LUCES[3].on(t) > 0.5 ? [255, 222, 175] : [130, 128, 126], sombra: false });
+
+  ventana(e, t);
+}
+
+// ventana Módena corrediza: hoja fija afuera, hoja móvil adentro; cada una con DVH
+function ventana(e, t) {
+  const A = { color: ALU, prof: -6 };
+  e.caja(4.8, -0.2, 0.85, 2.0, 0.2, 0.06, A);
+  e.caja(4.8, -0.2, 2.19, 2.0, 0.2, 0.06, A);
+  e.caja(4.8, -0.2, 0.85, 0.06, 0.2, 1.4, A);
+  e.caja(6.74, -0.2, 0.85, 0.06, 0.2, 1.4, A);
+  const dvh = ease(k(t, M.doble, 0.6)), tibio = ease(k(t, M.tibio, 0.8));
+  const hoja = (x0, y0, prof, interior) => {
+    const H0 = { color: [64, 68, 78], prof };
+    e.caja(x0, y0, 0.91, 0.98, 0.1, 0.06, H0);
+    e.caja(x0, y0, 2.13, 0.98, 0.1, 0.06, H0);
+    e.caja(x0, y0, 0.91, 0.06, 0.1, 1.28, H0);
+    e.caja(x0 + 0.92, y0, 0.91, 0.06, 0.1, 1.28, H0);
+    const ext = [lerp(150, 110, dvh), lerp(185, 160, dvh), 255], int = interior ? [lerp(150, 255, tibio), lerp(185, 196, tibio), lerp(255, 140, tibio)] : ext;
+    e.caja(x0 + 0.06, y0 + 0.012, 0.97, 0.86, 0.008, 1.16, { color: ext, opac: 0.3 + 0.2 * dvh, prof: prof + 0.1 });
+    e.caja(x0 + 0.06, y0 + 0.08, 0.97, 0.86, 0.008, 1.16, { color: int, opac: 0.26 + 0.2 * dvh + 0.1 * tibio, prof: prof + 0.2 });
+  };
+  hoja(4.86, -0.2, -5, false);
+  hoja(5.76 - 0.86 * apertura(t), -0.1, -4, true);
+}
+
+// gotas sobre la cara interior del vidrio
+const GOTAS = Array.from({ length: 70 }, (_, i) => ({ x: 4.95 + rnd(i) * 1.75, z: 1.0 + rnd(i + 99) * 1.1, r: 0.017 + rnd(i + 7) ** 2 * 0.04, th: rnd(i + 31), cae: rnd(i + 53) > 0.85 }));
+function gotas(e, t) {
+  const n = nivelGotas(t); if (n <= 0.01) return;
+  const off = -0.86 * apertura(t);
+  ctx.save();
+  for (const g of GOTAS) {
+    if (g.th > n) continue;
+    const a = Math.min(1, (n - g.th) * 8);
+    const x = g.x > 5.8 ? g.x + off : g.x;
+    const caida = g.cae ? Math.min(0.5, ((t * 0.08 + g.th) % 1) * 0.6) : 0;
+    const [sx, sy] = e.p(x, -0.005, g.z - caida), r = g.r * e.s * (0.6 + 0.4 * a);
+    if (g.cae) { const [ux, uy] = e.p(x, -0.005, g.z); ctx.strokeStyle = rgb([200, 220, 255], 0.25 * a); ctx.lineWidth = r * 0.7; ctx.beginPath(); ctx.moveTo(ux, uy); ctx.lineTo(sx, sy); ctx.stroke(); }
+    const gr = ctx.createRadialGradient(sx - r * 0.3, sy - r * 0.35, r * 0.1, sx, sy, r);
+    gr.addColorStop(0, rgb([255, 255, 255], 0.95 * a)); gr.addColorStop(0.35, rgb([170, 200, 245], 0.55 * a)); gr.addColorStop(1, rgb([60, 90, 150], 0.5 * a));
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(sx, sy, r * 0.85, r, 0, 0, 7); ctx.fill();
   }
   ctx.restore();
-  if (t < M.vapor) titular(ctx, [['Cocinás, te bañás,', 0], ['dormís…', 1]], t, t0);
-  else titular(ctx, [['El aire se carga', 0], ['de vapor', 1]], t, M.vapor);
 }
-function tomaVidrio(t) { // al tocar el vidrio frío, se vuelve agua
-  const t0 = M.toca;
-  ctx.save(); camara(t, t0, M.vaso, 0.06, -20);
-  // vidrio frío de canto (corte), afuera a la derecha
-  P.negro(P.rect(620, 470, 30, 760), e(k(t, t0, 0.4)), { dir: 'y' });
-  P.rayar(P.rect(650, 470, 430, 760), 1.2, 16, { prog: e(k(t, t0 + 0.1, 0.6)), semilla: 31 });
-  copo(860, 620, 50, e(k(t, t0 + 0.3, 0.5)));
-  ctx.save(); ctx.globalAlpha = k(t, t0 + 0.5, 0.4); ctx.fillStyle = PAPEL; ctx.fillRect(760, 700, 200, 70); ctx.fillStyle = TINTA; ctx.font = '800 44px "DM Sans"'; ctx.textAlign = 'center'; ctx.fillText('afuera', 860, 750); ctx.restore();
-  // vapor que llega desde adentro y se convierte en gotas pegadas al vidrio
-  for (let i = 0; i < 6; i++) {
-    const ti = t0 + 0.2 + i * 0.22, y = 560 + i * 110;
-    vapor([90, y - 30], [600, y], t, ti, { amp: 16 });
-    gota(600, y, 16, k(t, ti + 1.1, 0.3), Math.min(70, Math.max(0, (t - ti - 1.6) * 40)));
-  }
+
+// vapor: de la olla, la ducha y la cama hacia la ventana (y afuera cuando se ventila)
+const FUENTES = [[[0.38, 1.33, 1.3], M.cocinas], [[0.6, 5.3, 1.9], M.banas], [[5.8, 3.5, 0.8], M.dormis]];
+function vapor(e, t) {
+  const sale = ease(k(t, M.ventila + 0.2, 1.0));
+  const dest = [lerp(5.8, 5.4, sale), lerp(0.4, -1.6, sale), lerp(1.6, 2.4, sale)];
+  ctx.save(); ctx.globalCompositeOperation = 'screen';
+  FUENTES.forEach(([S, t0], f) => {
+    for (let j = 0; j < 70; j++) {
+      const nace = t0 + j * 0.13 + rnd(f * 100 + j) * 0.1, L = 3.4, age = t - nace;
+      if (age < 0 || age > L || nace > M.cambias - 1) continue;
+      const u = age / L, viaja = ease(k(t, M.vapor - 0.3, 1.0)) * Math.pow(u, 1.3);
+      const w = Math.sin(age * 2 + j) * 0.25;
+      const x = lerp(S[0], dest[0], viaja) + w, y = lerp(S[1], dest[1], viaja) - w * 0.5, z = lerp(S[2], dest[2], viaja) + age * 0.35 * (1 - viaja);
+      const [sx, sy] = e.p(x, y, z), r = e.s * (0.16 + 0.4 * u);
+      const a = Math.sin(Math.PI * u) * 0.34;
+      const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
+      g.addColorStop(0, rgb([215, 225, 245], a)); g.addColorStop(1, rgb([215, 225, 245], 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7); ctx.fill();
+    }
+  });
   ctx.restore();
-  titular(ctx, [['Vidrio frío', 0], ['= agua', 1]], t, t0);
 }
-function tomaVaso(t) { // como el vaso de gaseosa que transpira
-  const t0 = M.vaso;
-  ctx.save(); camara(t, t0, M.solucion, 0.07, 20);
-  const p = e(k(t, t0, 0.6));
-  const vaso = c => { c.moveTo(380, 560); c.lineTo(700, 560); c.lineTo(660, 1140); c.lineTo(420, 1140); c.closePath(); };
-  P.rayar(c => { c.moveTo(392, 680); c.lineTo(690, 680); c.lineTo(660, 1130); c.lineTo(420, 1130); c.closePath(); }, Math.PI / 2, 9, { prog: p, semilla: 41 });
-  P.contorno(vaso, { prog: p, ancho: 6 });
-  for (let i = 0; i < 8; i++) { const bx = 450 + rnd(i) * 180, by = 1100 - ((t * 120 + i * 90) % 400); if (p > 0.6) { ctx.save(); ctx.fillStyle = PAPEL; ctx.beginPath(); ctx.arc(bx, by, 7, 0, 7); ctx.fill(); ctx.strokeStyle = TINTA; ctx.lineWidth = 2; ctx.stroke(); ctx.restore(); } }
-  P.negro(P.rect(410, 1140, 260, 14), p); // apoyo
-  gotas(400, 600, 290, 480, t, t0 + 0.4, { n: 16, sem: 9 });
-  ctx.restore();
-  titular(ctx, [['Como el vaso', 0], ['que transpira', 1]], t, t0);
-}
-function tomaVentilar(t) { // solución 1: ventilar 10 minutos
-  const t0 = M.solucion;
-  ctx.save(); camara(t, t0, M.cambias, 0.06, -30);
-  const abre = 220 * e(k(t, M.ventila, 0.8));
-  P.ventana(170, 560, 740, 600, t0 - 1.2, t, { sem: 4, abre });
-  gotas(220, 610, 640, 500, t, t0 - 3, { n: 30, seca: k(t, M.ventila + 0.4, 1.4), sem: 4 });
-  // corriente de aire: curvas que cruzan la ventana
+
+// aire fresco que entra al ventilar: líneas blancas con resplandor azul (estilo B)
+function aireFresco(e, t) {
+  const a = apertura(t); if (a <= 0.05) return;
+  ctx.save(); ctx.lineCap = 'round';
   for (let i = 0; i < 4; i++) {
-    const q = k(t, M.ventila + 0.3 + i * 0.12, 0.8);
-    if (q <= 0) continue;
-    const y = 700 + i * 110, x0 = 980 - ((t * 260 + i * 140) % 900);
-    ctx.save(); ctx.strokeStyle = AZUL; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.globalAlpha = q;
-    ctx.beginPath(); ctx.moveTo(x0, y); ctx.bezierCurveTo(x0 - 80, y - 30, x0 - 160, y + 30, x0 - 240, y); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x0 - 240, y); ctx.lineTo(x0 - 214, y - 16); ctx.moveTo(x0 - 240, y); ctx.lineTo(x0 - 214, y + 16); ctx.stroke(); ctx.restore();
+    const pts = []; for (let q = 0; q <= 24; q++) { const u = q / 24; pts.push(e.p(5.0 + 0.2 * i + Math.sin(u * 3 + i) * 0.3, lerp(-1.2, 2.2, u), 1.2 + 0.25 * i - u * 0.6 + Math.sin(u * 5 + t * 2 + i) * 0.1)); }
+    const fase = (t * 0.7 + i * 0.27) % 1.4 - 0.2;
+    const path = () => { ctx.beginPath(); pts.forEach(([x, y], q) => q ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); };
+    let L = 0; for (let q = 1; q < pts.length; q++) L += Math.hypot(pts[q][0] - pts[q - 1][0], pts[q][1] - pts[q - 1][1]);
+    ctx.setLineDash([L * 0.35, L * 2]); ctx.lineDashOffset = -L * fase;
+    ctx.globalAlpha = a;
+    ctx.filter = `blur(${e.s * 0.08}px)`; ctx.lineWidth = e.s * 0.12; ctx.strokeStyle = rgb(FRIO, 0.5); path(); ctx.stroke();
+    ctx.filter = 'none'; ctx.lineWidth = e.s * 0.035; ctx.strokeStyle = '#fff'; path(); ctx.stroke();
   }
   ctx.restore();
-  if (t < M.ventila) titular(ctx, [['¿La', 0], ['solución?', 1]], t, t0);
-  else titular(ctx, [['Ventilá', 1], ['10 min por día', 0]], t, M.ventila);
-  pildora(540, 1400, '10 minutos', k(t, M.ventila + 0.5, 0.4) * (1 - k(t, M.cambias - 0.3, 0.2)));
-}
-function tomaDVH(t) { // doble vidrio: el de adentro, tibio y seco
-  const t0 = M.cambias;
-  ctx.save(); camara(t, t0, M.guarda, 0.05, 20);
-  const p = e(k(t, M.doble, 0.6));
-  // marco en corte (perfil Módena estilizado)
-  P.negro(P.rect(380, 470, 320, 40), e(k(t, t0, 0.5))); P.negro(P.rect(380, 1150, 320, 40), e(k(t, t0, 0.5)));
-  // vidrio exterior (frío) y vidrio interior (azul, tibio)
-  P.rayar(P.rect(430, 510, 36, 640), Math.PI / 2, 7, { prog: p, semilla: 51 }); P.contorno(P.rect(430, 510, 36, 640), { prog: p, ancho: 4 });
-  P.negro(P.rect(614, 510, 36, 640), p, { color: AZUL, dir: 'y' });
-  // cámara de aire
-  P.rayar(P.rect(466, 510, 148, 640), 0.9, 26, { prog: p, ancho: 1.2, semilla: 53 });
-  // afuera frío / adentro tibio
-  copo(240, 640, 48, e(k(t, M.doble + 0.3, 0.5)));
-  ctx.save(); ctx.globalAlpha = k(t, M.doble + 0.5, 0.4); ctx.font = '800 42px "DM Sans"'; ctx.textAlign = 'center'; ctx.fillStyle = TINTA; ctx.fillText('afuera', 240, 760);
-  ctx.fillStyle = AZUL; ctx.fillText('adentro', 860, 760); ctx.restore();
-  const tib = e(k(t, M.tibio, 0.6));
-  for (let i = 0; i < 3; i++) { const x = 800 + i * 50; if (tib <= 0) continue; ctx.save(); ctx.strokeStyle = AZUL; ctx.lineWidth = 4; ctx.globalAlpha = tib; ctx.beginPath();
-    for (let j = 0; j <= 30; j++) { const y = 900 - j * 6, xx = x + Math.sin(j / 4 + t * 4 + i) * 8; j ? ctx.lineTo(xx, y) : ctx.moveTo(xx, y); } ctx.stroke(); ctx.restore(); }
-  pildora(540, 1400, 'Doble vidrio (DVH)', k(t, M.doble + 0.2, 0.4));
-  pildora(860, 1000, 'seco', k(t, M.casiNo + 0.2, 0.4), false);
-  ctx.restore();
-  if (t < M.tibio) titular(ctx, [['Si cambiás ventanas:', 0], ['doble vidrio', 1]], t, t0);
-  else titular(ctx, [['El de adentro', 0], ['queda tibio', 1]], t, M.tibio);
-}
-function tomaCierre(t) { // guardá + me gusta
-  const t0 = M.guarda;
-  ctx.save(); camara(t, t0, DUR, 0.04, 0);
-  P.ventana(270, 560, 540, 460, t0 - 1.0, t, { sem: 6 });
-  ctx.restore();
-  titular(ctx, [['Guardá', 1], ['este video', 0]], t, t0);
-  // marcador de "guardar"
-  const g = rebote(k(t, t0 + 0.3, 0.5));
-  if (g > 0) { ctx.save(); ctx.translate(380, 1140); ctx.scale(g, g); ctx.beginPath(); ctx.moveTo(-44, -60); ctx.lineTo(44, -60); ctx.lineTo(44, 60); ctx.lineTo(0, 30); ctx.lineTo(-44, 60); ctx.closePath(); ctx.lineWidth = 6; ctx.strokeStyle = TINTA; ctx.stroke(); ctx.restore(); }
-  // corazón de "me gusta" que se dibuja y se llena de azul
-  const hp = k(t, t0 + 0.9, 0.5), hf = e(k(t, t0 + 1.4, 0.35));
-  if (hp > 0) {
-    const s = 1 + 0.18 * Math.sin(Math.min(1, k(t, t0 + 1.4, 0.5)) * Math.PI);
-    ctx.save(); ctx.translate(700, 1130); ctx.scale(s, s);
-    const corazon = c => { c.moveTo(0, 50); c.bezierCurveTo(-90, -10, -60, -90, 0, -40); c.bezierCurveTo(60, -90, 90, -10, 0, 50); c.closePath(); };
-    if (hf > 0) P.negro(corazon, hf, { color: AZUL, dir: 'y' });
-    P.contorno(corazon, { prog: hp, ancho: 6, color: hf > 0 ? AZUL : TINTA });
+  // reloj "10 min"
+  const [wx, wy] = e.p(6.8, -0.1, 2.6);
+  const p = ease(k(t, M.ventila + 0.3, 0.4)), arco = k(t, M.ventila + 0.5, 1.4);
+  if (p > 0) {
+    const x = Math.min(W - 150, wx + 120), y = wy - 40;
+    ctx.save(); ctx.globalAlpha = p;
+    ctx.lineWidth = 9; ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.arc(x, y, 62, 0, 7); ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(x, y, 62, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * arco); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = '800 46px "DM Sans"'; ctx.fillText('10', x, y + 8);
+    ctx.font = '500 24px "DM Sans"'; ctx.fillText('min', x, y + 36);
     ctx.restore();
   }
 }
 
+// copos y frío afuera (detrás de la pared)
+const COPOS = Array.from({ length: 50 }, (_, i) => [rnd(i + 1), rnd(i + 2), rnd(i + 3), rnd(i + 4)]);
+function afuera(e, t) {
+  ctx.save();
+  for (const [a, b, c, d] of COPOS) {
+    const [sx, sy] = e.p(4.4 + a * 3, -0.5 - b * 1.4, 2.8 - ((t * (0.22 + c * 0.25) + d * 3) % 2.8));
+    ctx.fillStyle = rgb([210, 228, 255], 0.45 + 0.4 * c); ctx.beginPath(); ctx.arc(sx, sy, e.s * (0.012 + 0.014 * c), 0, 7); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// iluminación: mapa de luz (multiply) + resplandores (screen)
+const LM = new OffscreenCanvas(W / 2, H / 2), lm = LM.getContext('2d');
+function luces(e, t) {
+  const amanecer = [50, 62, 104];
+  lm.setTransform(1, 0, 0, 1, 0, 0); lm.globalCompositeOperation = 'source-over';
+  lm.fillStyle = rgb(amanecer); lm.fillRect(0, 0, LM.width, LM.height);
+  lm.setTransform(0.5, 0, 0, 0.5, 0, 0); lm.globalCompositeOperation = 'lighter';
+  const vent = (L, c, r, on) => {
+    const [x, y] = e.p(...L), R = e.s * r, g = lm.createRadialGradient(x, y, 0, x, y, R);
+    g.addColorStop(0, rgb(c, on)); g.addColorStop(0.5, rgb(c, on * 0.45)); g.addColorStop(1, rgb(c, 0));
+    lm.fillStyle = g; lm.fillRect(x - R, y - R, 2 * R, 2 * R);
+  };
+  vent([5.8, 0.8, 0.6], [80, 100, 150], 2.6, 1);                 // luz fría que entra por la ventana
+  for (const L of LUCES) vent([L.p[0], L.p[1], L.p[2] * 0.5], L.c, L.r, L.on(t) * 1.15);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'multiply';
+  ctx.drawImage(LM, 0, 0, W, H); ctx.globalCompositeOperation = 'screen';
+  for (const L of LUCES) {
+    const on = L.on(t); if (on <= 0) continue;
+    const [x, y] = e.p(...L.p), R = e.s * 1.3, g = ctx.createRadialGradient(x, y, 0, x, y, R);
+    g.addColorStop(0, rgb(CALIDO, 0.7 * on)); g.addColorStop(0.3, rgb(CALIDO, 0.18 * on)); g.addColorStop(1, rgb(CALIDO, 0));
+    ctx.fillStyle = g; ctx.fillRect(x - R, y - R, 2 * R, 2 * R);
+  }
+  ctx.restore();
+}
+
+// etiqueta con línea técnica fina
+function nota(ax, ay, bx, by, txt, sub, color, p, der = true) {
+  if (p <= 0) return;
+  ctx.save(); ctx.globalAlpha = Math.min(1, p * 1.5);
+  const cx = lerp(ax, bx, p), cy = lerp(ay, by, p);
+  ctx.strokeStyle = rgb(color); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(ax, ay, 8, 0, 7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(cx, cy); ctx.stroke();
+  if (p >= 1) {
+    const d = der ? 1 : -1; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + 40 * d, by); ctx.stroke();
+    ctx.textAlign = der ? 'left' : 'right'; ctx.fillStyle = rgb(color); ctx.font = '800 46px "DM Sans"'; ctx.fillText(txt, bx + 54 * d, by + 15);
+    if (sub) { ctx.font = '500 32px "DM Sans"'; ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillText(sub, bx + 54 * d, by + 56); }
+  }
+  ctx.restore();
+}
+
+// corte a la sección del doble vidrio (2D): afuera frío | cámara de aire | adentro tibio
+function tomaDVH(t) {
+  const t0 = M.doble, tib = ease(k(t, M.tibio, 0.9)), seca = ease(k(t, M.casiNo, 1.4));
+  const gF = ctx.createLinearGradient(0, 0, 540, 0); gF.addColorStop(0, '#0a1430'); gF.addColorStop(1, '#14244c');
+  ctx.fillStyle = gF; ctx.fillRect(0, 0, 540, H);
+  const gC = ctx.createLinearGradient(540, 0, W, 0);
+  gC.addColorStop(0, rgb([lerp(30, 70, tib), lerp(32, 44, tib), lerp(52, 30, tib)])); gC.addColorStop(1, rgb([lerp(20, 40, tib), lerp(22, 26, tib), lerp(36, 18, tib)]));
+  ctx.fillStyle = gC; ctx.fillRect(540, 0, 540, H);
+  // copos afuera
+  for (const [a, b, c, d] of COPOS) { const y = ((t * (50 + c * 60) + d * 1900) % 1900); ctx.fillStyle = rgb([210, 228, 255], 0.35 + 0.4 * c); ctx.beginPath(); ctx.arc(30 + a * 330, y, 3 + 3 * c, 0, 7); ctx.fill(); }
+  // calor de adentro
+  ctx.save(); ctx.globalCompositeOperation = 'screen';
+  const l = ctx.createRadialGradient(1000, 700, 0, 1000, 700, 700); l.addColorStop(0, rgb(CALIDO, 0.1 + 0.25 * tib)); l.addColorStop(1, rgb(CALIDO, 0));
+  ctx.fillStyle = l; ctx.fillRect(0, 0, W, H); ctx.restore();
+  ctx.save(); const z = 1 + 0.04 * k(t, t0, M.guarda - t0); ctx.translate(540, 700); ctx.scale(z, z); ctx.translate(-540, -700);
+  const ent = ease(k(t, t0, 0.6)), Y0 = 300, Y1 = 1110, h = (Y1 - Y0) * ent;
+  const XA = 300, XB = 540, G = 22; // vidrio de afuera [XA,XA+G], de adentro [XB-G,XB]
+  // perfil Módena arriba y abajo
+  ctx.fillStyle = '#4a4f5a';
+  for (const y of [Y0 - 70, Y1]) { ctx.fillRect(XA - 40, y, XB - XA + 80, 70); }
+  ctx.fillStyle = '#3a3e47'; ctx.fillRect(XA + G, Y0, XB - XA - 2 * G, 26); ctx.fillRect(XA + G, Y1 - 26, XB - XA - 2 * G, 26); // separador
+  // cámara de aire
+  ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fillRect(XA + G, Y0 + 26, XB - XA - 2 * G, (Y1 - Y0 - 52) * ent);
+  // vidrios
+  const pane = (x, col, a) => { ctx.fillStyle = rgb(col, a); ctx.fillRect(x, Y0, G, h); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(x + 3, Y0, 3, h); };
+  pane(XA, FRIO, 0.75);
+  const cI = [lerp(150, 255, tib), lerp(190, 186, tib), lerp(255, 120, tib)];
+  ctx.save(); ctx.shadowColor = rgb(CALIDO, 0.9 * tib); ctx.shadowBlur = 50 * tib; pane(XB - G, cI, 0.8); ctx.restore();
+  // gotas sobre la cara de adentro del vidrio interior: se secan
+  for (let i = 0; i < 16; i++) {
+    const y = Y0 + 60 + rnd(i + 200) * (Y1 - Y0 - 120), r = (9 + rnd(i + 300) * 10) * (1 - seca) * ent;
+    if (r < 0.5) continue;
+    const x = XB + r * 0.6;
+    const gr = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 1, x, y, r);
+    gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.4, 'rgba(170,200,245,0.55)'); gr.addColorStop(1, 'rgba(60,90,150,0.5)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(x, y, r * 0.8, r, 0, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+  // rótulos
+  const lab = (x, y, txt, sub, col, p, al) => { if (p <= 0) return; ctx.save(); ctx.globalAlpha = p; ctx.textAlign = al; ctx.fillStyle = rgb(col); ctx.font = '800 48px "DM Sans"'; ctx.fillText(txt, x, y + (1 - p) * 20); ctx.font = '500 34px "DM Sans"'; ctx.fillStyle = 'rgba(255,255,255,0.78)'; ctx.fillText(sub, x, y + 46 + (1 - p) * 20); ctx.restore(); };
+  lab(70, 210, 'Afuera', '2 °C', FRIO, easeOut(k(t, t0 + 0.3, 0.4)), 'left');
+  lab(W - 70, 210, 'Adentro', '22 °C', CALIDO, easeOut(k(t, t0 + 0.5, 0.4)), 'right');
+  const pc = easeOut(k(t, t0 + 0.9, 0.4));
+  if (pc > 0) { ctx.save(); ctx.globalAlpha = pc; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '700 34px "DM Sans"';
+    ctx.save(); ctx.translate((XA + XB) / 2, 705); ctx.rotate(-Math.PI / 2); ctx.fillText('cámara de aire', 0, 12); ctx.restore(); ctx.restore(); }
+  lab(XB + 44, 560, 'Vidrio de adentro', `${Math.round(lerp(6, 17, tib))} °C`, tib > 0.5 ? CALIDO : [200, 215, 240], easeOut(k(t, M.tibio - 0.3, 0.4)), 'left');
+  lab(XA - 30, 900, 'Vidrio', 'de afuera', FRIO, easeOut(k(t, t0 + 1.2, 0.4)), 'right');
+  const pm = easeOut(k(t, t0 + 1.5, 0.4));
+  if (pm > 0) { ctx.save(); ctx.globalAlpha = pm; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.font = '600 32px "DM Sans"'; ctx.fillText('DVH · Línea Módena', 540, 228); ctx.restore(); }
+}
+
+// toma del vaso de gaseosa (corte a primer plano, 2D)
+function tomaVaso(t) {
+  const t0 = M.vaso, u = k(t, t0, M.solucion - t0);
+  const g = ctx.createRadialGradient(540, 760, 50, 540, 760, 900);
+  g.addColorStop(0, '#3a2a1e'); g.addColorStop(1, '#07080d');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.translate(540, 780); const z = 1 + 0.06 * u; ctx.scale(z, z);
+  const ent = easeOut(k(t, t0, 0.4)); ctx.translate(0, (1 - ent) * 60); ctx.globalAlpha = ent;
+  const vaso = () => { ctx.beginPath(); ctx.moveTo(-170, -300); ctx.lineTo(170, -300); ctx.lineTo(140, 300); ctx.quadraticCurveTo(0, 320, -140, 300); ctx.closePath(); };
+  // gaseosa
+  ctx.save(); vaso(); ctx.clip();
+  const gs = ctx.createLinearGradient(-170, 0, 170, 0); gs.addColorStop(0, '#2a120a'); gs.addColorStop(0.5, '#5a2a14'); gs.addColorStop(1, '#1e0c06');
+  ctx.fillStyle = gs; ctx.fillRect(-200, -210, 400, 540);
+  ctx.fillStyle = 'rgba(255,220,190,0.25)'; ctx.fillRect(-200, -214, 400, 12);
+  for (let i = 0; i < 26; i++) { const x = -130 + rnd(i) * 260, y = 300 - ((t * (80 + rnd(i + 5) * 120) + rnd(i + 9) * 500) % 500); ctx.fillStyle = 'rgba(255,210,170,0.35)'; ctx.beginPath(); ctx.arc(x, y, 3 + rnd(i + 3) * 5, 0, 7); ctx.fill(); }
+  // hielos
+  for (const [x, y, s, r] of [[-60, -200, 90, -0.2], [50, -175, 80, 0.3]]) { ctx.save(); ctx.translate(x, y); ctx.rotate(r); ctx.fillStyle = 'rgba(220,235,255,0.35)'; ctx.fillRect(-s / 2, -s / 2, s, s); ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 3; ctx.strokeRect(-s / 2, -s / 2, s, s); ctx.restore(); }
+  ctx.restore();
+  // vidrio + reflejos
+  vaso(); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 5; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(-150, -290, 28, 560);
+  // gotas de afuera (transpira)
+  const n = ease(k(t, t0 + 0.3, 1.2));
+  for (let i = 0; i < 46; i++) {
+    if (rnd(i + 70) > n) continue;
+    const y0 = -260 + rnd(i + 40) * 520, w = 170 - (y0 + 300) / 600 * 30, x = (rnd(i + 20) * 2 - 1) * (w - 10);
+    const cae = rnd(i + 88) > 0.8 ? ((t * 0.3 + rnd(i)) % 1) * 120 : 0, r = 5 + rnd(i + 11) * 9;
+    const gr = ctx.createRadialGradient(x - r * 0.3, y0 + cae - r * 0.3, 1, x, y0 + cae, r);
+    gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.4, 'rgba(255,220,190,0.45)'); gr.addColorStop(1, 'rgba(80,40,20,0.5)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(x, y0 + cae, r * 0.85, r, 0, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+  // luz cálida de costado
+  ctx.save(); ctx.globalCompositeOperation = 'screen';
+  const l = ctx.createRadialGradient(900, 400, 0, 900, 400, 700); l.addColorStop(0, rgb(CALIDO, 0.25)); l.addColorStop(1, rgb(CALIDO, 0));
+  ctx.fillStyle = l; ctx.fillRect(0, 0, W, H); ctx.restore();
+}
+
+// cierre: guardar + me gusta
+function cierre(t) {
+  const t0 = M.guarda, a = ease(k(t, t0, 0.5));
+  ctx.save(); ctx.fillStyle = `rgba(4,7,14,${0.7 * a})`; ctx.fillRect(0, 0, W, H); ctx.restore();
+  const p1 = rebote(k(t, t0 + 0.2, 0.6)), f1 = ease(k(t, t0 + 0.8, 0.35));
+  const p2 = rebote(k(t, t0 + 1.2, 0.6)), f2 = ease(k(t, t0 + 1.6, 0.35));
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineWidth = 10;
+  if (p1 > 0) { // guardar (marcador)
+    ctx.save(); ctx.translate(390, 760); ctx.scale(p1, p1);
+    ctx.beginPath(); ctx.moveTo(-60, -85); ctx.lineTo(60, -85); ctx.lineTo(60, 90); ctx.lineTo(0, 45); ctx.lineTo(-60, 90); ctx.closePath();
+    ctx.fillStyle = `rgba(255,255,255,${f1})`; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.restore();
+  }
+  if (p2 > 0) { // me gusta
+    ctx.save(); ctx.translate(690, 770); ctx.scale(p2 * 1.6, p2 * 1.6);
+    ctx.beginPath(); ctx.moveTo(0, 50); ctx.bezierCurveTo(-90, -10, -60, -90, 0, -40); ctx.bezierCurveTo(60, -90, 90, -10, 0, 50); ctx.closePath();
+    ctx.fillStyle = rgb(ROJO, f2); ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = f2 > 0.5 ? rgb(ROJO) : '#fff'; ctx.stroke(); ctx.restore();
+  }
+  ctx.restore();
+  const lb = easeOut(k(t, t0 + 1.8, 0.5));
+  if (logoB && lb > 0) { ctx.save(); ctx.globalAlpha = lb; const w = 190; ctx.drawImage(logoB, 220, 220, 640, 620, 540 - w / 2, 970 + (1 - lb) * 20, w, w * 620 / 640); ctx.restore(); }
+}
+
 function draw(t) {
-  ctx.setTransform(1, 0, 0, 1, 0, 0); P.fondo(); P.hervir(t);
-  const cortes = [0, M.cocinas, M.toca, M.vaso, M.solucion, M.cambias, M.guarda], idx = cortes.filter(c => t >= c).length - 1;
-  [tomaGotas, tomaVapor, tomaVidrio, tomaVaso, tomaVentilar, tomaDVH, tomaCierre][idx](t);
-  const fl = 1 - k(t, cortes[idx], 0.14);
-  if (idx > 0 && fl > 0) { ctx.fillStyle = `rgba(232,227,214,${fl * 0.8})`; ctx.fillRect(0, 0, W, H); }
-  marca(ctx);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (t >= M.vaso && t < M.solucion) {
+    tomaVaso(t);
+  } else if (t >= M.doble && t < M.guarda) {
+    tomaDVH(t);
+  } else {
+    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0c1224'); g.addColorStop(1, '#05070c');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const e = new Escena(ctx, cam(t));
+    departamento(e, t);
+    e.dibujar(() => afuera(e, t));
+    luces(e, t);
+    gotas(e, t);
+    vapor(e, t);
+    aireFresco(e, t);
+    if (t >= M.guarda) cierre(t);
+  }
+  // destello suave en los cortes duros
+  for (const c of [M.vaso, M.solucion, M.doble, M.guarda]) { const d = k(t, c, 0.18); if (d > 0 && d < 1) { ctx.fillStyle = `rgba(255,255,255,${0.25 * (1 - d)})`; ctx.fillRect(0, 0, W, H); } }
+  // firma: logo blanco chico
+  if (logoB && t < M.guarda) { ctx.save(); ctx.globalAlpha = 0.85; ctx.drawImage(logoB, 220, 220, 640, 620, W - 150, 70, 90, 87); ctx.restore(); }
   dibujarSub(ctx, SUBS, t, ['ventana', 'gotas', 'aire', 'vapor', 'frío', 'agua', 'vaso', 'transpira', 'solución', 'ventilá', 'diez', 'doble', 'tibio', 'guardá', 'invierno']);
 }
-window.ready = init().then(() => document.fonts.load('800 96px "DM Sans"')).then(() => document.fonts.ready);
-window.frameJPEG = t => { draw(t); return cv.toDataURL('image/jpeg', 0.92); };
-</script></body></html>
+
+window.ready = Promise.all([init(), logo.decode().then(blanquear), document.fonts.load('800 66px "DM Sans"'), document.fonts.load('500 32px "DM Sans"')]).then(() => document.fonts.ready);
+window.frameJPEG = t => { draw(t); return cv.toDataURL('image/jpeg', 0.9); };
+</script>
+</body></html>

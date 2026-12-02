@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#111}canvas{display:block;width:1080px;height:1920px}</style>
+</head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script type="module">
+// Prueba de estilo "casa en corte, de noche" (5 s).
+// Ambiente cortado como maqueta, apagado; se prende la lámpara (luz cálida),
+// la cámara se acerca a la ventana Módena con DVH, afuera hace frío.
+import { Escena } from '../../motor/iso.js';
+import { W, H, ease, easeOut, k } from '../../motor/op.js';
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const DUR = 5.0; window.DUR = DUR;
+const rgb = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const FRIO = [120, 170, 255], CALIDO = [255, 176, 96];
+const logo = new Image(); logo.src = '../../marca/logo-op-nuevo.png';
+let logoB = null;
+function blanquear() {
+  const c = document.createElement('canvas'); c.width = logo.width; c.height = logo.height; const g = c.getContext('2d');
+  g.drawImage(logo, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); logoB = c;
+}
+// copos de frío afuera (deterministas)
+const COPOS = Array.from({ length: 40 }, (_, i) => { const r = n => { const x = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return x - Math.floor(x); }; return [r(1), r(2), r(3), r(4)]; });
+
+function cam(t) {
+  const p = ease(k(t, 0.0, 5.0)), z = 1 + 0.5 * ease(k(t, 1.2, 3.0)), m = ease(k(t, 1.2, 3.0));
+  const base = { escala: 92, ox: 470, oy: 1010 }, piv = [717, 1005];
+  return { escala: base.escala * z, ox: piv[0] + (base.ox - piv[0]) * z - 150 * m + 30 * (p - 0.5), oy: piv[1] + (base.oy - piv[1]) * z - 170 * m };
+}
+
+const PARED = [214, 206, 194], CORTE = [245, 240, 232], ALU = [46, 50, 58], MADERA = [150, 108, 74];
+
+function escena(e, t) {
+  // losa y piso
+  e.caja(-0.25, -0.25, -0.35, 6.5, 5.5, 0.35, { color: [88, 92, 102], suelo: true });
+  e.caja(0, 0, 0, 6, 5, 0.04, { color: MADERA, suelo: true });
+  e.caja(1.3, 1.4, 0.04, 2.8, 2.4, 0.01, { color: [182, 168, 150], suelo: true }); // alfombra
+  // pared del fondo (a lo largo de x, y=0) con hueco de ventana x 2..4, z 0.8..2.2
+  const P = { color: PARED, prof: -10 };
+  e.caja(-0.2, -0.2, 0, 2.2, 0.2, 2.6, P);
+  e.caja(2.0, -0.2, 0, 2.0, 0.2, 0.8, P);
+  e.caja(2.0, -0.2, 2.2, 2.0, 0.2, 0.4, P);
+  e.caja(4.0, -0.2, 0, 2.0, 0.2, 2.6, P);
+  // pared izquierda (a lo largo de y, x=0)
+  e.caja(-0.2, 0, 0, 0.2, 5, 2.6, { color: [200, 192, 180], prof: -11 });
+  // filos del corte (tapa clara, "poché")
+  e.caja(-0.2, -0.2, 2.6, 6.2, 0.2, 0.03, { color: CORTE, prof: -9 });
+  e.caja(-0.2, 0, 2.6, 0.2, 5, 0.03, { color: CORTE, prof: -9 });
+  // paredes delanteras cortadas bajas
+  e.caja(0, 5, 0, 6, 0.2, 0.32, { color: CORTE, prof: 40 });
+  e.caja(6, -0.2, 0, 0.2, 5.4, 0.32, { color: CORTE, prof: 41 });
+  // ventana Módena con DVH (dos hojas, dos vidrios por hoja)
+  const W0 = { color: ALU, prof: -5 };
+  e.caja(2.0, -0.17, 0.8, 2.0, 0.14, 0.08, W0);
+  e.caja(2.0, -0.17, 2.12, 2.0, 0.14, 0.08, W0);
+  e.caja(2.0, -0.17, 0.8, 0.08, 0.14, 1.4, W0);
+  e.caja(3.92, -0.17, 0.8, 0.08, 0.14, 1.4, W0);
+  e.caja(2.96, -0.17, 0.8, 0.08, 0.14, 1.4, W0);
+  const brilloV = ease(k(t, 2.0, 0.8));
+  for (const [x0] of [[2.08], [3.04]]) {
+    for (const [y, a] of [[-0.15, 0.22], [-0.06, 0.3]]) // dos vidrios con cámara de aire
+      e.caja(x0, y, 0.88, 0.88, 0.015, 1.24, { color: [150 + 60 * brilloV, 190 + 40 * brilloV, 255], opac: a + 0.15 * brilloV, prof: -4 });
+  }
+  // muebles
+  e.caja(0.25, 1.5, 0.04, 0.95, 2.4, 0.42, { color: [96, 104, 120] });          // sofá base
+  e.caja(0.05, 1.5, 0.04, 0.35, 2.4, 0.95, { color: [88, 96, 112], prof: 2.6 }); // respaldo
+  e.caja(0.25, 1.35, 0.04, 0.95, 0.2, 0.65, { color: [88, 96, 112] });
+  e.caja(0.25, 3.9, 0.04, 0.95, 0.2, 0.65, { color: [88, 96, 112] });
+  e.caja(2.2, 2.2, 0.04, 1.2, 0.8, 0.38, { color: [60, 52, 46] });              // mesa ratona
+  e.caja(4.4, 0.05, 0.04, 1.4, 0.5, 1.9, { color: [236, 230, 220], prof: 4.6 }); // mueble melamina
+  for (let i = 0; i < 3; i++) e.caja(4.45, 0.55, 0.2 + i * 0.58, 1.3, 0.01, 0.02, { color: [200, 190, 175], prof: 4.7 });
+  e.caja(0.55, 0.55, 0.04, 0.06, 0.06, 1.55, { color: [40, 40, 44], prof: 1.0 });    // lámpara: pie
+  e.esfera(0.58, 0.58, 1.5, 0.24, { color: lamparaOn(t) > 0.5 ? [255, 222, 170] : [170, 165, 160], sombra: false });
+  e.esfera(5.3, 4.2, 0.04, 0.38, { color: [70, 110, 80] });                  // planta
+}
+const lamparaOn = t => (t > 0.55 ? 1 : 0) * (t < 0.62 ? 0.6 : 1); // pequeño parpadeo
+
+function luces(e, t) {
+  const on = ease(k(t, 0.55, 0.35)) * (t > 0.58 && t < 0.62 ? 0.4 : 1);
+  const [lx, ly] = e.p(0.58, 0.58, 1.6);
+  // 1) oscurecer todo con un pozo de luz alrededor de la lámpara (multiply)
+  ctx.save(); ctx.globalCompositeOperation = 'multiply';
+  const R = e.s * (3.5 + 3.0 * on);
+  const g = ctx.createRadialGradient(lx, ly + e.s, e.s * 0.5, lx, ly + e.s, R);
+  const amb = [70, 82, 120];
+  g.addColorStop(0, rgb([255 * on + amb[0] * (1 - on), 236 * on + amb[1] * (1 - on), 205 * on + amb[2] * (1 - on)]));
+  g.addColorStop(0.55, rgb([150 * on + 60 * (1 - on), 125 * on + 70 * (1 - on), 115 * on + 105 * (1 - on)]));
+  g.addColorStop(1, rgb([38, 44, 70]));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+  // 2) resplandor cálido (screen)
+  ctx.save(); ctx.globalCompositeOperation = 'screen';
+  const g2 = ctx.createRadialGradient(lx, ly, 0, lx, ly, e.s * 2.4);
+  g2.addColorStop(0, rgb(CALIDO, 0.85 * on)); g2.addColorStop(0.3, rgb(CALIDO, 0.25 * on)); g2.addColorStop(1, rgb(CALIDO, 0));
+  ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
+  // 3) filo frío en la ventana
+  const bv = ease(k(t, 2.0, 0.8));
+  const [vx, vy] = e.p(3.0, -0.1, 1.5);
+  const g3 = ctx.createRadialGradient(vx, vy, 0, vx, vy, e.s * 1.6);
+  g3.addColorStop(0, rgb(FRIO, 0.35 * bv)); g3.addColorStop(1, rgb(FRIO, 0));
+  ctx.fillStyle = g3; ctx.fillRect(0, 0, W, H);
+  const luna = 0.16 + 0.1 * bv;
+  ctx.filter = `blur(${e.s * 0.25}px)`; ctx.fillStyle = rgb(FRIO, luna); ctx.beginPath();
+  [[2.1, 0.05], [3.9, 0.05], [4.3, 1.9], [2.5, 1.9]].forEach(([x, y], i) => { const [sx, sy] = e.p(x, y, 0.05); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); });
+  ctx.fill(); ctx.filter = 'none';
+  ctx.restore();
+}
+
+function afuera(e, t) { // copos detrás de la pared, solo visibles por la ventana
+  ctx.save();
+  for (const [a, b, c, d] of COPOS) {
+    const x = 1.6 + a * 3, y = -0.6 - b * 1.5, z = 2.6 - ((t * (0.25 + c * 0.3) + d * 3) % 2.6);
+    const [sx, sy] = e.p(x, y, z);
+    ctx.fillStyle = rgb([210, 228, 255], 0.55 + 0.4 * c);
+    ctx.beginPath(); ctx.arc(sx, sy, e.s * (0.018 + 0.02 * c), 0, 7); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function cotaDVH(e, t) { // línea técnica fina que señala el doble vidrio
+  const p = ease(k(t, 2.4, 0.6)); if (p <= 0) return;
+  const [ax, ay] = e.p(3.5, -0.1, 1.9);
+  const bx = ax - 60 * p, by = ay - 230 * p;
+  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(ax, ay, 7, 0, 7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); if (p > 0.95) ctx.lineTo(bx - 50, by); ctx.stroke();
+  const a = easeOut(k(t, 2.85, 0.4));
+  ctx.globalAlpha = a; ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.font = '700 40px "DM Sans"'; ctx.fillText('Doble vidrio', bx - 66, by + 6);
+  ctx.font = '400 30px "DM Sans"'; ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillText('Línea Módena', bx - 66, by + 44);
+  ctx.restore();
+}
+
+function fondo() {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#0b1020'); g.addColorStop(1, '#05070c');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+
+function draw(t) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  fondo();
+  const e = new Escena(ctx, cam(t));
+  escena(e, t);
+  e.dibujar(() => afuera(e, t));
+  luces(e, t);
+  cotaDVH(e, t);
+  // titular
+  ctx.save(); ctx.font = '800 92px "DM Sans"'; ctx.textAlign = 'left';
+  const ta = easeOut(k(t, 3.0, 0.5)), tb = easeOut(k(t, 3.25, 0.5));
+  ctx.globalAlpha = ta; ctx.fillStyle = rgb([160, 195, 255]); ctx.fillText('Afuera, 2 °C.', 80, 250 + (1 - ta) * 30);
+  ctx.globalAlpha = tb; ctx.fillStyle = rgb([255, 196, 130]); ctx.fillText('Adentro, 22 °C.', 80, 352 + (1 - tb) * 30);
+  ctx.restore();
+  // logo blanco
+  const fa = easeOut(k(t, 3.6, 0.6));
+  if (logoB && fa > 0) {
+    ctx.save(); ctx.globalAlpha = fa;
+    const w = 150, h = w * 620 / 640;
+    ctx.drawImage(logoB, 220, 220, 640, 620, W - w - 70, 150 + (1 - fa) * 20, w, h);
+    ctx.restore();
+  }
+}
+
+window.ready = Promise.all([logo.decode().then(blanquear), document.fonts.load('800 92px "DM Sans"'), document.fonts.load('400 30px "DM Sans"')]).then(() => document.fonts.ready);
+window.frameJPEG = t => { draw(t); return cv.toDataURL('image/jpeg', 0.92); };
+</script>
+</body></html>
