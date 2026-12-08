@@ -60,3 +60,12 @@ Ambiente cortado tipo maqueta sobre fondo azul noche; arranca apagado y frío, s
 - Esquemas técnicos en 2D: fondo partido frío/cálido, rótulos DM Sans 800 + subtítulo 500.
 - Subtítulos blancos con halo oscuro, palabras clave en celeste [150,192,255]. Logo blanco chico arriba a la derecha.
 - Ojo con la proyección iso: objetos con el mismo (x−y) que el foco quedan delante en los primeros planos (la lámpara tapaba la ventana).
+
+## Línea formal (desde 8/12) — público: arquitectos, ingenieros, gerentes
+Bruno: "tiene que ser algo super super serio... de ahora en más el contenido tiene que ser así, super profesional".
+- Portadas: foto completa (cuadro limpio renderizado sin subtítulos desde `videos/<n>/portada.html`), sin fondos desenfocados.
+  Tipografía Inter Display Medium, alineada a la izquierda; arriba isotipo + "OP SISTEMAS" espaciado; abajo "N.º 07", filete corto,
+  título técnico de 2 líneas y rubro en versalitas ("ABERTURAS · DVH"). Texto negro sobre cuadros claros, blanco sobre oscuros.
+  Script: `portadas/hacer.py`.
+- Títulos técnicos y afirmativos (no preguntas de gancho ni emojis): "Condensación en carpinterías", "Medición de vanos".
+- Nada de personajes caricaturescos en piezas nuevas.

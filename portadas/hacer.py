@@ -1,57 +1,63 @@
-"""Portadas de los reels (1080x1920, con el área 4:5 del feed protegida)."""
-import subprocess
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
-V = [  # (carpeta, fracción del video, línea 1, línea 2, palabra celeste)
- ('01-medida-especial', 0.40, 'Puertas', 'a medida', 'medida'),
- ('02-como-medir', 0.60, 'Cómo medir', 'tu puerta', 'medir'),
- ('03-placa-vs-maciza', 0.20, '¿Placa', 'o maciza?', 'maciza?'),
- ('04-puerta-se-abre-sola', 0.40, '¿Tu puerta se', 'abre sola?', 'sola?'),
- ('05-hacia-afuera-o-adentro', 0.40, '¿Hacia afuera', 'o adentro?', 'afuera'),
- ('06-accesorios-aluminio', 0.20, 'Lo que no se ve', 'de tu ventana', 'ventana'),
- ('07-ventana-llora', 0.40, '¿Tu ventana', 'llora?', 'llora?'),
- ('08-aire-no-enfria', 0.36, 'El aire que', 'no enfría', 'enfría'),
- ('09-placard-no-alcanza', 0.60, 'El placard que', 'no alcanza', 'alcanza'),
+"""Portadas formales de los reels (1080x1920, foto completa, texto dentro del recorte 4:5 del feed).
+
+Uso: python3 hacer.py   (toma los cuadros limpios de cuadros/<carpeta>.jpg, renderizados sin subtítulos
+desde videos/<carpeta>/portada.html con motor/render.py stills)
+"""
+from PIL import Image, ImageDraw, ImageFont, ImageStat
+
+INTER = '/usr/share/fonts/opentype/inter/InterDisplay-{}.otf'
+def f(peso, tam): return ImageFont.truetype(INTER.format(peso), tam)
+
+P = [  # carpeta, número, título (líneas), rubro
+    ('01-medida-especial', '01', ['Puertas placa', 'a medida'], 'Puertas · Fabricación'),
+    ('02-como-medir', '02', ['Medición', 'de vanos'], 'Puertas · Relevamiento'),
+    ('03-placa-vs-maciza', '03', ['Puerta placa y', 'puerta maciza'], 'Puertas · Comparativa'),
+    ('04-puerta-se-abre-sola', '04', ['Desplome', 'del marco'], 'Puertas · Instalación'),
+    ('05-hacia-afuera-o-adentro', '05', ['Sentido', 'de apertura'], 'Puertas · Normativa'),
+    ('06-accesorios-aluminio', '06', ['Herrajes y', 'accesorios'], 'Aberturas · Aluminio'),
+    ('07-ventana-llora', '07', ['Condensación', 'en carpinterías'], 'Aberturas · DVH'),
+    ('08-aire-no-enfria', '08', ['Ganancia térmica', 'en verano'], 'Aberturas · Eficiencia'),
+    ('09-placard-no-alcanza', '09', ['Diseño interior', 'de placares'], 'Muebles · Melamina'),
 ]
-F = '/usr/share/fonts/truetype/dm-sans/'
-import glob
-def fuente(peso):
-    c = [f for f in glob.glob('/usr/share/fonts/**/*DMSans*', recursive=True) + glob.glob('/usr/share/fonts/**/*DM*Sans*', recursive=True)]
-    for f in c:
-        if peso.lower() in f.lower().replace('-', ''): return f
-    return c[0]
-FB = '/usr/share/fonts/truetype/google-fonts/ofl/dmsans/DMSans[opsz,wght].ttf'
-def negrita(tam):
-    f = ImageFont.truetype(FB, tam); f.set_variation_by_axes([14, 800]); return f
-CEL = (150, 192, 255)
+
 logo = Image.open('../marca/logo-op-nuevo.png').convert('RGBA').crop((220, 220, 860, 840))
-blanco = Image.new('RGBA', logo.size, (255, 255, 255, 255)); blanco.putalpha(logo.split()[3]); logo = blanco
-for d, fr, l1, l2, acc in V:
-    v = f'../videos/{d}/{d}.mp4'
-    dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', v], capture_output=True, text=True).stdout)
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', str(dur * fr), '-i', v, '-frames:v', '1', '/tmp/f.png'])
-    fr_img = Image.open('/tmp/f.png').convert('RGB')
-    img = Image.new('RGB', (1080, 1920), (10, 14, 28))
-    # fondo: el mismo cuadro, desenfocado y oscuro
-    bg = fr_img.filter(ImageFilter.GaussianBlur(40)).point(lambda p: int(p * 0.35))
-    img.paste(bg, (0, 0))
-    # tarjeta con la escena
-    card = fr_img.crop((0, 420, 1080, 1230)).resize((960, 720))
-    m = Image.new('L', card.size, 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, 960, 720), 44, fill=255)
-    sombra = Image.new('RGBA', (1080, 1920), (0, 0, 0, 0)); ImageDraw.Draw(sombra).rounded_rectangle((60, 790, 1020, 1510), 44, fill=(0, 0, 0, 160))
-    img.paste(sombra.filter(ImageFilter.GaussianBlur(30)), (0, 20), sombra.filter(ImageFilter.GaussianBlur(30)))
-    img.paste(card, (60, 790), m)
-    ImageDraw.Draw(img).rounded_rectangle((60, 790, 1020, 1510), 44, outline=(255, 255, 255, 60), width=2)
-    # logo
-    lg = logo.resize((86, 83)); img.paste(lg, (497, 330), lg)
-    # titular
+
+def teñido(color):
+    c = Image.new('RGBA', logo.size, color + (255,)); c.putalpha(logo.split()[3]); return c
+
+def espaciado(dr, xy, txt, fuente, fill, track):
+    x, y = xy
+    for ch in txt:
+        dr.text((x, y), ch, font=fuente, fill=fill); x += dr.textlength(ch, font=fuente) + track
+
+X0, Y_TEXTO = 84, 1250
+for d, n, titulo, rubro in P:
+    img = Image.open(f'cuadros/{d}.jpg').convert('RGB').resize((1080, 1920))
+    zona = img.crop((0, 1150, 1080, 1640)).convert('L')
+    claro = ImageStat.Stat(zona).mean[0] > 140
+    tinta = (20, 23, 31) if claro else (255, 255, 255)
+    # velo suave para leer el texto (claro sobre oscuro, oscuro sobre claro)
+    velo = Image.new('RGBA', (1080, 1920), (0, 0, 0, 0)); dv = ImageDraw.Draw(velo)
+    base = (255, 255, 255) if claro else (4, 6, 12)
+    for y in range(1050, 1920):
+        a = min(1, (y - 1050) / 450) ** 1.6 * (0.78 if claro else 0.82)
+        dv.line([(0, y), (1080, y)], fill=base + (int(255 * a),))
+    img = Image.alpha_composite(img.convert('RGBA'), velo)
     dr = ImageDraw.Draw(img)
-    for i, linea in enumerate((l1, l2)):
-        tam = 112
-        f = negrita(tam)
-        while dr.textlength(linea, font=f) > 960: tam -= 4; f = negrita(tam)
-        w = dr.textlength(linea, font=f); x = (1080 - w) / 2; y = 470 + i * 135
-        for pal in linea.split(' '):
-            dr.text((x, y), pal, font=f, fill=CEL if pal == acc else (255, 255, 255))
-            x += dr.textlength(pal + ' ', font=f)
-    img.save(f'{d}.jpg', quality=92)
-    print('ok', d)
+    # logo arriba a la izquierda (siempre blanco o negro)
+    arriba_claro = ImageStat.Stat(img.crop((60, 300, 300, 420)).convert('L')).mean[0] > 140
+    lg = teñido((20, 23, 31) if arriba_claro else (255, 255, 255)).resize((64, 62))
+    img.alpha_composite(lg, (X0, 330))
+    espaciado(dr, (X0 + 84, 346), 'OP SISTEMAS', f('Medium', 26), tinta, 5)
+    # bloque de texto
+    sec = tinta + (int(255 * 0.72),)
+    espaciado(dr, (X0, Y_TEXTO), f'N.º {n}', f('Medium', 26), sec, 4)
+    dr.line([(X0, Y_TEXTO + 52), (X0 + 72, Y_TEXTO + 52)], fill=tinta, width=3)
+    y = Y_TEXTO + 82
+    for linea in titulo:
+        tam = 84
+        while dr.textlength(linea, font=f('Medium', tam)) > 900: tam -= 2
+        dr.text((X0 - 4, y), linea, font=f('Medium', tam), fill=tinta); y += int(tam * 1.08)
+    espaciado(dr, (X0, y + 26), rubro.upper(), f('Medium', 24), sec, 4)
+    img.convert('RGB').save(f'{d}.jpg', quality=93)
+    print('ok', d, 'claro' if claro else 'oscuro')

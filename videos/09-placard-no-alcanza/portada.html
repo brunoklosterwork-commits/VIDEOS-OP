@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#111}canvas{display:block;width:1080px;height:1920px}</style>
+</head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script type="module">
+// 09 · El placard que no alcanza — estilo "noche en corte".
+// Dormitorio de noche; el placard se abre y se cae todo; después el interior se arma módulo por módulo.
+import { Escena } from '../../motor/iso.js';
+import { W, H, ease, easeOut, rebote, k, cargarTiempos, subtitulos, dibujarSub } from '../../motor/op.js';
+import { rgb, lerp, rnd, FRIO, CALIDO, CELESTE, PARED, PARED2, CORTE, MADERA, MELA, MELA_ROBLE, temaNoche, logoListo, firma, camKF,
+  iluminar, luzOn, nota, destello, cierre, fondoNoche } from '../../motor/noche.js';
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+temaNoche();
+let T, SUBS, DUR;
+async function init() {
+  const fr = (await (await fetch('frases.txt')).text()).trim().split('\n');
+  T = await cargarTiempos(fr); SUBS = subtitulos(T); DUR = T[7][1] + 1.2; window.DUR = DUR;
+}
+const M = { abris: 0.02, espacio: 2.74, pensado: 4.6, camisas: 6.66, abajo: 9.47, zapatos: 11.35, maleteros: 13.32,
+  cajones: 16.96, op: 20.86, guarda: 26.94 };
+
+const PLAC = [2.5, 0.3, 1.2];
+const KF = [
+  [0, 175, PLAC, [540, 760], 0],
+  [M.espacio, 140, [2.6, 0.8, 0.9], [540, 760], 0.7],
+  [M.camisas - 0.1, 225, [1.8, 0.3, 1.45], [540, 740], 0.8],
+  [M.abajo - 0.1, 235, [1.8, 0.3, 0.75], [540, 740], 0.6],
+  [M.zapatos - 0.1, 240, [3.3, 0.3, 0.35], [540, 780], 0.7],
+  [M.maleteros - 0.1, 210, [2.5, 0.3, 2.2], [540, 720], 0.8],
+  [M.cajones - 0.1, 215, [3.3, 0.5, 1.05], [540, 740], 0.8],
+  [M.op - 0.1, 118, [3.4, 1.6, 0.9], [540, 700], 1.3],
+];
+
+const ROPA = [[92, 112, 150], [180, 92, 80], [214, 194, 154], [70, 74, 86], [150, 172, 140], [232, 232, 238], [120, 86, 120]];
+const crece = (t, t0, d = 0.5) => rebote(k(t, t0, d));
+
+// ropa que se cae al abrir
+const PILA = Array.from({ length: 16 }, (_, i) => ({
+  x0: 1.2 + rnd(i) * 2.5, z0: 0.5 + rnd(i + 9) * 1.7, x1: 1.0 + rnd(i + 3) * 2.8, y1: 0.8 + rnd(i + 5) * 1.0,
+  z1: (i % 3) * 0.12, t0: 0.75 + i * 0.045, c: ROPA[i % ROPA.length], w: 0.35 + rnd(i + 7) * 0.2,
+}));
+
+function dormitorio(e, t) {
+  e.caja(-0.25, -0.25, -0.35, 7.5, 5.5, 0.35, { color: [80, 84, 94], suelo: true });
+  e.caja(0, 0, 0, 7, 5, 0.04, { color: MADERA, suelo: true });
+  e.caja(4.4, 2.2, 0.04, 2.6, 2.0, 0.01, { color: [176, 160, 140], suelo: true });
+  e.caja(-0.2, -0.2, 0, 7.2, 0.2, 2.8, { color: PARED, prof: -10 });
+  e.caja(-0.2, 0, 0, 0.2, 5, 2.8, { color: PARED2, prof: -11 });
+  e.caja(-0.2, -0.2, 2.8, 7.2, 0.2, 0.03, { color: CORTE, prof: -9 });
+  e.caja(-0.2, 0, 2.8, 0.2, 5, 0.03, { color: CORTE, prof: -9 });
+  e.caja(0, 5, 0, 7, 0.2, 0.3, { color: CORTE, prof: 60 });
+  e.caja(7, -0.2, 0, 0.2, 5.4, 0.3, { color: CORTE, prof: 61 });
+  // cama y mesa de luz
+  e.caja(4.6, 0, 0, 2.0, 0.12, 1.05, { color: [120, 96, 74], prof: 4.7 });
+  e.caja(4.6, 0.12, 0, 2.0, 2.2, 0.45, { color: [236, 236, 240] });
+  e.caja(4.75, 0.2, 0.45, 1.7, 0.5, 0.15, { color: [246, 246, 250], prof: 6.1 });
+  e.caja(4.6, 1.0, 0.45, 2.0, 1.32, 0.07, { color: [92, 112, 150], prof: 7.0 });
+  e.caja(6.65, 0.05, 0, 0.35, 0.4, 0.55, { color: MELA, prof: 6.8 });
+  e.esfera(6.82, 0.25, 0.55, 0.12, { color: [255, 222, 175], sombra: false });
+}
+
+function placard(e, t) {
+  const B = { color: MELA };
+  e.caja(1.0, 0, 0, 3.0, 0.04, 2.5, { color: MELA_ROBLE, prof: -8 });   // fondo
+  e.caja(1.0, 0, 0, 3.0, 0.6, 0.06, { ...B, prof: -6 });                 // piso
+  e.caja(0.95, 0, 0, 0.05, 0.6, 2.5, { ...B, prof: -7 });                // lateral izq
+  // puertas (se abren corriéndose al costado y desaparecen)
+  const ab = ease(k(t, 0.3, 0.55));
+  if (ab < 1) {
+    e.caja(1.0 - 1.4 * ab, 0.6, 0.06, 1.5, 0.04, 2.39, { color: MELA, opac: 1 - ab, prof: 30 });
+    e.caja(2.5 + 1.4 * ab, 0.6, 0.06, 1.5, 0.04, 2.39, { color: MELA, opac: 1 - ab, prof: 30.1 });
+  }
+  // división central
+  const dv = crece(t, M.camisas - 0.2);
+  if (dv > 0) e.caja(2.55, 0.04, 0.06, 0.05, 0.56, 1.99 * Math.min(1, dv), { ...B, prof: 2.9 });
+  // barral alto + camisas
+  const ba = crece(t, M.camisas + 0.2);
+  if (ba > 0) {
+    for (let i = 0; i < 12; i++) {
+      const p = easeOut(k(t, M.camisas + 0.5 + i * 0.09, 0.35)); if (p <= 0) continue;
+      e.caja(1.12 + i * 0.115, 0.08, 1.2 + (1 - p) * 0.8, 0.05, 0.44, 0.74, { color: ROPA[i % 5], opac: p, prof: 1 + i * 0.01 });
+    }
+    e.caja(1.02, 0.28, 1.96, 1.53 * Math.min(1, ba), 0.03, 0.03, { color: [60, 62, 68], prof: 1.5 });
+  }
+  // barral bajo + pantalones
+  const bb = crece(t, M.abajo);
+  if (bb > 0) {
+    for (let i = 0; i < 9; i++) {
+      const p = easeOut(k(t, M.abajo + 0.3 + i * 0.09, 0.35)); if (p <= 0) continue;
+      e.caja(1.15 + i * 0.15, 0.1, 0.32 + (1 - p) * 0.5, 0.06, 0.4, 0.6, { color: [[50, 60, 90], [70, 74, 86], [150, 132, 104]][i % 3], opac: p, prof: 0.5 + i * 0.01 });
+    }
+    e.caja(1.02, 0.28, 0.96, 1.53 * Math.min(1, bb), 0.03, 0.03, { color: [60, 62, 68], prof: 0.9 });
+  }
+  // zapateros
+  const zs = crece(t, M.zapatos);
+  if (zs > 0) {
+    e.caja(2.6, 0, 0.32, 1.35 * Math.min(1, zs), 0.6, 0.03, { ...B, prof: 3.0 });
+    for (let i = 0; i < 6; i++) {
+      const p = rebote(k(t, M.zapatos + 0.3 + i * 0.08, 0.4)); if (p <= 0) continue;
+      const fila = i < 3 ? 0.06 : 0.35, x = 2.68 + (i % 3) * 0.43;
+      const c = [[40, 36, 34], [150, 90, 60], [230, 230, 234]][i % 3];
+      e.caja(x, 0.15, fila, 0.14, 0.38, 0.12 * p, { color: c, prof: 3.02 + i * 0.01 });
+      e.caja(x + 0.18, 0.15, fila, 0.14, 0.38, 0.12 * p, { color: c, prof: 3.025 + i * 0.01 });
+    }
+  }
+  // cajones
+  const cj = crece(t, M.cajones - 0.3);
+  if (cj > 0) {
+    for (let i = 0; i < 3; i++) {
+      const z = 0.64 + i * 0.27, sale = 0.38 * ease(k(t, M.cajones + 0.5 + i * 0.25, 0.5)) * (1 - ease(k(t, M.op - 0.2, 0.5)));
+      const pr = 3.3 + i * 0.1;
+      e.caja(2.64, 0.06 + sale, z + 0.02, 1.27, 0.5, 0.2 * Math.min(1, cj), { color: [226, 222, 214], prof: pr });
+      if (sale > 0.05) for (let j = 0; j < 3; j++) e.caja(2.7 + j * 0.4, 0.15 + sale, z + 0.2, 0.34, 0.36, 0.05 + 0.02 * (j % 2), { color: ROPA[(i * 3 + j) % 7], prof: pr + 0.02 + j * 0.001 });
+      e.caja(2.62, 0.56 + sale, z, 1.31, 0.04, 0.25 * Math.min(1, cj), { color: MELA, prof: pr + 0.05 });
+      e.caja(3.15, 0.6 + sale, z + 0.11, 0.25, 0.02, 0.025, { color: [80, 80, 86], prof: pr + 0.06 });
+    }
+    // estante arriba de los cajones con ropa doblada
+    e.caja(2.6, 0, 1.5, 1.35, 0.6, 0.03, { ...B, prof: 3.7 });
+    for (let j = 0; j < 3; j++) { const p = easeOut(k(t, M.cajones + 1.2 + j * 0.1, 0.4)); if (p > 0) e.caja(2.7 + j * 0.42, 0.12, 1.53, 0.36, 0.38, 0.22 * p, { color: ROPA[(j + 2) % 7], prof: 3.75 + j * 0.01 }); }
+  }
+  // maleteros
+  const ml = crece(t, M.maleteros);
+  if (ml > 0) {
+    e.caja(1.0, 0, 2.06, 3.0 * Math.min(1, ml), 0.6, 0.03, { ...B, prof: 4.6 });
+    const valijas = [[1.15, 0.85, [60, 70, 96]], [2.1, 0.6, [150, 92, 70]], [2.85, 0.95, [90, 96, 104]]];
+    valijas.forEach(([x, w, c], i) => {
+      const p = easeOut(k(t, M.maleteros + 0.5 + i * 0.25, 0.5)); if (p <= 0) return;
+      e.caja(x, 0.08 + (1 - p) * 0.8, 2.09, w, 0.45, 0.32, { color: c, opac: Math.min(1, p * 2), prof: 4.62 + i * 0.01 });
+    });
+  }
+  e.caja(3.95, 0, 0, 0.05, 0.6, 2.5, { ...B, prof: 4.8 });                // lateral der
+  e.caja(0.95, 0, 2.45, 3.05, 0.6, 0.05, { ...B, prof: 4.9 });            // techo
+  // ropa caída (se levanta y se va cuando "no te falta espacio")
+  const va = ease(k(t, M.espacio + 0.6, 0.9));
+  if (va < 1) for (const [i, r] of PILA.entries()) {
+    const p = k(t, r.t0, 0.5); if (p <= 0) continue;
+    const u = ease(p), x = lerp(r.x0, r.x1, u), y = lerp(0.3, r.y1, u), z = Math.max(r.z1, lerp(r.z0, r.z1, p * p) + Math.sin(Math.PI * p) * 0.3);
+    e.caja(x, y, z + va * 2.5, r.w, r.w * 0.8, 0.1, { color: r.c, opac: 1 - va, prof: 20 + i * 0.01 + y });
+  }
+}
+
+// plano del interior: líneas blancas con resplandor azul sobre el fondo del placard
+const ZONAS = [[1.05, 2.5, 1.04, 2.02], [1.05, 2.5, 0.08, 1.0], [2.6, 3.93, 0.08, 0.6], [2.6, 3.93, 0.64, 1.46], [2.6, 3.93, 1.5, 2.02], [1.05, 3.93, 2.06, 2.42]];
+function plano(e, t) {
+  const a = ease(k(t, M.pensado, 0.4)) * (1 - 0.75 * ease(k(t, M.camisas + 1.0, 0.8))) * (1 - ease(k(t, M.op, 0.6)));
+  if (a <= 0) return;
+  ctx.save(); ctx.lineJoin = 'round';
+  ZONAS.forEach(([x0, x1, z0, z1], i) => {
+    const p = ease(k(t, M.pensado + i * 0.14, 0.5)); if (p <= 0) return;
+    const P = [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]].map(([x, z]) => e.p(x, 0.05, z));
+    let L = 0; for (let q = 1; q < P.length; q++) L += Math.hypot(P[q][0] - P[q - 1][0], P[q][1] - P[q - 1][1]);
+    const path = () => { ctx.beginPath(); P.forEach(([x, y], q) => q ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); };
+    ctx.setLineDash([L * p, L]); ctx.globalAlpha = a;
+    ctx.filter = `blur(${e.s * 0.05}px)`; ctx.lineWidth = e.s * 0.06; ctx.strokeStyle = rgb(FRIO, 0.6); path(); ctx.stroke();
+    ctx.filter = 'none'; ctx.lineWidth = Math.max(2, e.s * 0.012); ctx.strokeStyle = '#fff'; path(); ctx.stroke();
+  });
+  ctx.restore();
+}
+
+function cotas(e, t) {
+  const a = 1 - ease(k(t, M.guarda - 0.3, 0.3));
+  const linea = (A, B, txt, p, off) => {
+    if (p <= 0) return;
+    const [ax, ay] = e.p(...A), [bx, by] = e.p(...B), cx = lerp(ax, bx, p), cy = lerp(ay, by, p);
+    ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(cx, cy); ctx.stroke();
+    for (const [x, y] of [[ax, ay], [cx, cy]]) { ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); }
+    if (p >= 1) { ctx.font = '800 40px "DM Sans"'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(txt, (ax + bx) / 2 + off[0], (ay + by) / 2 + off[1]); }
+    ctx.restore();
+  };
+  linea([1.0, 0.9, 0], [4.0, 0.9, 0], '2,40 m', ease(k(t, M.op + 1.0, 0.6)), [-40, 52]);
+  linea([4.25, 0.6, 0], [4.25, 0.6, 2.5], '2,60 m', ease(k(t, M.op + 1.3, 0.6)), [70, 0]);
+}
+
+function luzLED(e, t) { // tira LED bajo el maletero: se prende con "en OP hacemos"
+  const on = ease(k(t, M.op + 0.4, 0.3)); if (on <= 0) return;
+  const [ax, ay] = e.p(1.05, 0.5, 2.04), [bx, by] = e.p(3.95, 0.5, 2.04);
+  ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.lineCap = 'round';
+  ctx.filter = `blur(${e.s * 0.08}px)`; ctx.strokeStyle = rgb(CALIDO, 0.7 * on); ctx.lineWidth = e.s * 0.12;
+  ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+  ctx.filter = 'none'; ctx.strokeStyle = rgb([255, 236, 210], on); ctx.lineWidth = Math.max(2, e.s * 0.015); ctx.stroke();
+  ctx.restore();
+}
+
+function draw(t) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  fondoNoche(ctx);
+  const e = new Escena(ctx, camKF(KF, t));
+  dormitorio(e, t);
+  placard(e, t);
+  e.dibujar();
+  iluminar(ctx, e, t, [
+    { p: [2.5, 1.8, 2.4], c: [255, 222, 186], r: 4.6, on: () => 1, glow: false, f: 1.0 },          // luz del techo
+    { p: [6.82, 0.25, 0.8], c: [255, 196, 140], r: 2.8, on: () => 1 },                               // velador
+    { p: [2.5, 0.4, 1.9], c: [255, 214, 160], r: 2.6, on: t => ease(k(t, M.op + 0.4, 0.3)), glow: false }, // LED del placard
+  ], [56, 62, 98]);
+  plano(e, t);
+  luzLED(e, t);
+  cotas(e, t);
+  if (t > M.op + 1.8 && t < M.guarda) {
+    const [ax, ay] = e.p(1.6, 0.6, 1.6);
+    (()=>{})(ctx, ax, ay, ax - 40, ay - 330, 'Placard a medida', 'melamina · OP', CELESTE, ease(k(t, M.op + 1.9, 0.5)), true);
+  }
+  if (t >= M.guarda) cierre(ctx, t, M.guarda);
+  destello(ctx, t, []);
+  if (t < M.guarda) (()=>{})(ctx);
+  (()=>{})(ctx, SUBS, t, ['placard', 'encima', 'espacio', 'interior', 'pensado', 'camisas', 'arriba', 'barral', 'pantalones', 'zapatos', 'maleteros', 'cajones', 'medida', 'melamina', 'lugar', 'guardá', 'ordenes', 'OP']);
+}
+
+window.ready = Promise.all([init(), logoListo, document.fonts.load('800 66px "DM Sans"'), document.fonts.load('500 32px "DM Sans"')]).then(() => document.fonts.ready);
+window.frameJPEG = t => { draw(t); return cv.toDataURL('image/jpeg', 0.9); };
+</script>
+</body></html>

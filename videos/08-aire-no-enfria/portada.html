@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#111}canvas{display:block;width:1080px;height:1920px}</style>
+</head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script type="module">
+// 08 · El aire que no enfría — estilo "noche en corte", versión verano (el 07 al revés):
+// afuera calor naranja, adentro el aire acondicionado tira frío azul y el calor se cuela por la ventana.
+import { Escena } from '../../motor/iso.js';
+import { W, H, ease, easeOut, rebote, k, cargarTiempos, subtitulos, dibujarSub } from '../../motor/op.js';
+import { rgb, lerp, mix, rnd, FRIO, CALIDO, CELESTE, PARED, PARED2, CORTE, ALU, MADERA, temaNoche, logoListo, firma, camKF,
+  iluminar, lineasAire, pildora, termometro, nota, rotulo, destello, cierre } from '../../motor/noche.js';
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+temaNoche();
+const SOL = [255, 150, 70];
+let T, SUBS, DUR, F;
+async function init() {
+  const fr = (await (await fetch('frases.txt')).text()).trim().split('\n');
+  T = await cargarTiempos(fr); SUBS = subtitulos(T); F = i => T[i][0]; DUR = T[7][1] + 1.6; window.DUR = DUR;
+}
+// momentos finos (de los silencios del audio)
+const M = { aire: 0.02, ventana: 3.34, burletes: 5.46, vidrio: 9.34, revisa: 12.57, duros: 13.95, cambialos: 15.3,
+  persiana: 16.86, cambias: 19.58, frena: 22.51, guarda: 25.45 };
+
+const VEN = [3.0, -0.1, 1.5], AC = [0.2, 2.0, 2.1], CENTRO = [3.0, 2.3, 0.6];
+const KF = [
+  [0, 230, AC, [540, 760], 0],
+  [M.ventana - 0.1, 210, VEN, [540, 760], 0.9],
+  [M.burletes - 0.05, 150, [2.7, 0.7, 1.2], [540, 760], 0.8],
+  [M.vidrio - 0.05, 98, [3.2, 2.0, 0.6], [540, 740], 1.0],
+  [M.persiana - 0.3, 175, [3.0, 0.4, 1.3], [540, 760], 0.3],
+  [M.guarda - 0.1, 110, CENTRO, [540, 720], 0.3],
+];
+
+// estado
+const persiana = t => ease(k(t, M.persiana + 0.4, 1.6));
+const sol = t => (0.5 + 0.5 * ease(k(t, M.vidrio, 0.6))) * (1 - 0.92 * persiana(t));
+const acOn = t => ease(k(t, 0.35, 0.3));
+function temp(t) {
+  if (t < M.persiana + 1.2) return 28;
+  if (t < M.frena + 0.3) return 26;
+  return 24;
+}
+
+function living(e, t) {
+  e.caja(-0.25, -0.25, -0.35, 6.5, 5.5, 0.35, { color: [80, 84, 94], suelo: true });
+  e.caja(0, 0, 0, 6, 5, 0.04, { color: MADERA, suelo: true });
+  e.caja(1.5, 1.7, 0.04, 3.0, 2.2, 0.01, { color: [182, 166, 146], suelo: true });
+  const P = { color: PARED, prof: -10 };
+  e.caja(-0.2, -0.2, 0, 2.2, 0.2, 2.6, P);
+  e.caja(2.0, -0.2, 0, 2.0, 0.2, 0.85, P);
+  e.caja(2.0, -0.2, 2.2, 2.0, 0.2, 0.4, P);
+  e.caja(4.0, -0.2, 0, 2.0, 0.2, 2.6, P);
+  e.caja(-0.2, 0, 0, 0.2, 5, 2.6, { color: PARED2, prof: -11 });
+  e.caja(-0.2, -0.2, 2.6, 6.2, 0.2, 0.03, { color: CORTE, prof: -9 });
+  e.caja(-0.2, 0, 2.6, 0.2, 5, 0.03, { color: CORTE, prof: -9 });
+  e.caja(0, 5, 0, 6, 0.2, 0.3, { color: CORTE, prof: 50 });
+  e.caja(6, -0.2, 0, 0.2, 5.4, 0.3, { color: CORTE, prof: 51 });
+  // persiana de afuera (se ve a través del vidrio)
+  const pp = persiana(t), h = 0.05 + 1.4 * pp;
+  e.caja(1.9, -0.45, 2.25 - h, 2.2, 0.06, h, { color: [150, 140, 126], prof: -13 });
+  for (let i = 0; i * 0.12 < h; i++) e.caja(1.9, -0.39, 2.25 - h + i * 0.12, 2.2, 0.01, 0.012, { color: [118, 110, 98], prof: -12.9 });
+  // ventana corrediza con vidrio simple
+  const A = { color: ALU, prof: -6 };
+  e.caja(2.0, -0.2, 0.85, 2.0, 0.2, 0.06, A); e.caja(2.0, -0.2, 2.14, 2.0, 0.2, 0.06, A);
+  e.caja(2.0, -0.2, 0.85, 0.06, 0.2, 1.35, A); e.caja(3.94, -0.2, 0.85, 0.06, 0.2, 1.35, A);
+  for (const [x0, y0, pr] of [[2.06, -0.2, -5], [2.96, -0.1, -4]]) {
+    const H0 = { color: [64, 68, 78], prof: pr };
+    e.caja(x0, y0, 0.91, 0.98, 0.1, 0.06, H0); e.caja(x0, y0, 2.08, 0.98, 0.1, 0.06, H0);
+    e.caja(x0, y0, 0.91, 0.06, 0.1, 1.23, H0); e.caja(x0 + 0.92, y0, 0.91, 0.06, 0.1, 1.23, H0);
+    e.caja(x0 + 0.06, y0 + 0.05, 0.97, 0.86, 0.008, 1.11, { color: [255, 214, 170], opac: 0.22, prof: pr + 0.1 });
+  }
+  // aire acondicionado (split) en la pared izquierda
+  e.caja(0, 1.4, 1.95, 0.3, 1.2, 0.36, { color: [244, 245, 248], prof: 2 });
+  e.caja(0.3, 1.45, 1.98, 0.01, 1.1, 0.05, { color: [200, 204, 212], prof: 2.1 });
+  // living
+  e.caja(1.8, 3.3, 0.04, 2.6, 0.85, 0.42, { color: [92, 100, 116] });
+  e.caja(1.8, 3.85, 0.04, 2.6, 0.3, 0.85, { color: [84, 92, 108], prof: 6.2 });
+  e.caja(2.3, 2.2, 0.04, 1.3, 0.65, 0.36, { color: [60, 52, 46] });
+  e.caja(4.7, 0.1, 0.04, 1.1, 0.45, 0.6, { color: [238, 234, 226], prof: 4.9 });
+  e.esfera(5.2, 4.2, 0.04, 0.38, { color: [70, 110, 80] });
+}
+
+// luz del sol: mancha en el piso + rayos a través del vidrio
+const DIR = [1.0, 1.6, 1.0];
+function rayos(e, t) {
+  const s = sol(t); if (s <= 0.02) return;
+  const top = 2.2 - 1.4 * persiana(t);
+  const piso = (x, z) => e.p(x + z * DIR[0], z * DIR[1], 0.05);
+  const P = [piso(2.05, 0.9), piso(3.95, 0.9), piso(3.95, Math.max(0.9, top)), piso(2.05, Math.max(0.9, top))];
+  ctx.save(); ctx.globalCompositeOperation = 'screen';
+  ctx.filter = `blur(${e.s * 0.12}px)`;
+  ctx.fillStyle = rgb(SOL, 0.55 * s); ctx.beginPath(); P.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.fill();
+  ctx.filter = `blur(${e.s * 0.3}px)`;
+  const V = [e.p(2.05, 0, 0.9), e.p(3.95, 0, 0.9), e.p(3.95, 0, top), e.p(2.05, 0, top)];
+  ctx.fillStyle = rgb(SOL, 0.13 * s);
+  for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0]]) { ctx.beginPath(); ctx.moveTo(...V[a]); ctx.lineTo(...V[b]); ctx.lineTo(...P[b]); ctx.lineTo(...P[a]); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+}
+
+function fondoVerano(t) {
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2b1424'); g.addColorStop(0.5, '#140a16'); g.addColorStop(1, '#07060a');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+function solAfuera(e, t) { // halo del sol detrás de la pared (se ve por la ventana)
+  const [x, y] = e.p(2.4, -2.5, 3.2), R = e.s * 3, s = sol(t);
+  const g = ctx.createRadialGradient(x, y, 0, x, y, R);
+  g.addColorStop(0, rgb([255, 214, 150], 0.9 * s + 0.1)); g.addColorStop(0.25, rgb(SOL, 0.5 * s + 0.1)); g.addColorStop(1, rgb(SOL, 0));
+  ctx.fillStyle = g; ctx.fillRect(x - R, y - R, 2 * R, 2 * R);
+}
+
+const CALOR = [[2.04, 1.25], [2.04, 1.85], [3.96, 1.05], [3.96, 1.7], [2.7, 2.17], [3.3, 0.88]].map(([x0, z0], i) =>
+  (u, t) => [x0 + (x0 < 3 ? -1 : 1) * 0.0 + Math.sin(u * 4 + i + t) * 0.25, lerp(-0.05, 2.0, u), z0 - 0.5 * u + Math.sin(u * 6 + t * 3 + i) * 0.08]);
+const FRESCO = [0, 1, 2, 3].map(i => (u, t) => [lerp(0.35, 3.2, u), 1.6 + 0.25 * i + Math.sin(u * 3 + i) * 0.2, 1.95 - 1.3 * u * u + Math.sin(u * 5 + t * 2 + i) * 0.06]);
+
+function rendijas(e, t) {
+  const a = ease(k(t, M.burletes + 0.3, 0.4)) * (1 - ease(k(t, M.vidrio + 0.6, 0.6)));
+  if (a <= 0) return;
+  const P = [[2.0, 0.85], [4.0, 0.85], [4.0, 2.2], [2.0, 2.2]].map(([x, z]) => e.p(x, 0.0, z));
+  ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.lineJoin = 'round';
+  const pul = 0.7 + 0.3 * Math.sin(t * 8);
+  ctx.strokeStyle = rgb(SOL, 0.5 * a * pul); ctx.lineWidth = e.s * 0.12; ctx.filter = `blur(${e.s * 0.05}px)`;
+  ctx.beginPath(); P.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.stroke();
+  ctx.filter = 'none'; ctx.strokeStyle = rgb([255, 220, 180], 0.9 * a); ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.restore();
+}
+
+// ---------- toma 2D: el burlete ----------
+function tomaBurlete(t) {
+  const t0 = M.revisa, cambia = ease(k(t, M.cambialos, 0.7)), roto = ease(k(t, M.duros, 0.3));
+  const gL = ctx.createLinearGradient(0, 0, W, 0);
+  gL.addColorStop(0, '#3a160c'); gL.addColorStop(0.46, '#22100c'); gL.addColorStop(0.54, '#0e1528'); gL.addColorStop(1, '#0a1020');
+  ctx.fillStyle = gL; ctx.fillRect(0, 0, W, H);
+  ctx.save(); const z = 1 + 0.05 * k(t, t0, M.persiana - t0); ctx.translate(540, 720); ctx.scale(z, z); ctx.translate(-540, -720);
+  const ent = easeOut(k(t, t0, 0.5));
+  ctx.globalAlpha = ent;
+  // marco (izq) y hoja (der) de aluminio, cortados
+  const alu = (x, w) => { const g = ctx.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, '#5b606c'); g.addColorStop(0.5, '#8a909c'); g.addColorStop(1, '#4e535e'); ctx.fillStyle = g; ctx.fillRect(x, 430, w, 700); };
+  alu(330, 130); alu(620, 130);
+  ctx.fillStyle = 'rgba(170,200,240,0.35)'; ctx.fillRect(750, 430, 26, 700); // vidrio
+  // burlete viejo: duro, cortado, deja rendija
+  const yb = 660, hb = 220;
+  if (cambia < 1) {
+    ctx.save(); ctx.translate(0, -cambia * 700); ctx.globalAlpha = ent * (1 - cambia);
+    ctx.fillStyle = '#7a6e62'; ctx.beginPath(); ctx.roundRect(460, yb, 95, hb, 30); ctx.fill();
+    ctx.strokeStyle = rgb([255, 120, 80], 0.4 + 0.6 * roto); ctx.lineWidth = 5;
+    for (const [y, d] of [[610, 1], [680, -1], [740, 1]]) { ctx.beginPath(); ctx.moveTo(460, y); ctx.lineTo(490, y + 12 * d); ctx.lineTo(515, y - 8 * d); ctx.lineTo(545, y + 10 * d); ctx.stroke(); }
+    ctx.restore();
+  }
+  // burlete nuevo: negro, blando, sella todo
+  if (cambia > 0) {
+    ctx.save(); ctx.translate(0, (1 - cambia) * 700); ctx.fillStyle = '#16171b';
+    ctx.beginPath(); ctx.roundRect(460, yb - 20, 160, hb + 40, 50); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+  // calor que pasa por la rendija (y rebota cuando se cambia)
+  for (let i = 0; i < 7; i++) {
+    const u = ((t * 0.55 + i / 7) % 1), y = yb + 30 + (i % 4) * 50;
+    let x = lerp(60, 1020, u);
+    const bloq = cambia > 0.6;
+    if (bloq && x > 440) x = 440 - (x - 440) * 0.8;
+    const a = Math.sin(Math.PI * u) * ent;
+    ctx.save(); ctx.globalCompositeOperation = 'screen';
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 40); g.addColorStop(0, rgb([255, 200, 140], 0.9 * a)); g.addColorStop(1, rgb(SOL, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 40, 0, 7); ctx.fill(); ctx.restore();
+  }
+  ctx.restore();
+  rotulo(ctx, 70, 230, 'Afuera', '35 °C', SOL, easeOut(k(t, t0 + 0.2, 0.4)));
+  rotulo(ctx, W - 70, 230, 'Adentro', 'con el aire', FRIO, easeOut(k(t, t0 + 0.35, 0.4)), 'right');
+  rotulo(ctx, 540, 350, cambia > 0.5 ? 'Burlete nuevo' : 'Burlete', cambia > 0.5 ? 'sella la rendija' : (roto > 0.5 ? 'duro y cortado' : 'gastado'), cambia > 0.5 ? CELESTE : [255, 150, 110], easeOut(k(t, t0 + 0.5, 0.4)), 'center', 54);
+  // tilde
+  const tk = rebote(k(t, M.cambialos + 0.7, 0.5));
+  if (tk > 0) { ctx.save(); ctx.translate(840, 600); ctx.scale(tk, tk); ctx.fillStyle = rgb(CELESTE); ctx.beginPath(); ctx.arc(0, 0, 46, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#0a1020'; ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-20, 0); ctx.lineTo(-5, 16); ctx.lineTo(22, -14); ctx.stroke(); ctx.restore(); }
+}
+
+// ---------- toma 2D: doble vidrio frena el calor ----------
+function tomaDVH(t) {
+  const t0 = M.cambias, frena = ease(k(t, M.frena, 0.6));
+  const gF = ctx.createLinearGradient(0, 0, 540, 0); gF.addColorStop(0, '#40180c'); gF.addColorStop(1, '#2a120c');
+  ctx.fillStyle = gF; ctx.fillRect(0, 0, 540, H);
+  const gC = ctx.createLinearGradient(540, 0, W, 0); gC.addColorStop(0, rgb(mix([40, 24, 30], [16, 28, 56], frena))); gC.addColorStop(1, rgb(mix([28, 18, 24], [10, 18, 40], frena)));
+  ctx.fillStyle = gC; ctx.fillRect(540, 0, 540, H);
+  // sol
+  ctx.save(); ctx.globalCompositeOperation = 'screen';
+  const s = ctx.createRadialGradient(40, 260, 0, 40, 260, 600); s.addColorStop(0, rgb([255, 220, 160], 0.7)); s.addColorStop(1, rgb(SOL, 0));
+  ctx.fillStyle = s; ctx.fillRect(0, 0, W, H); ctx.restore();
+  ctx.save(); const z = 1 + 0.04 * k(t, t0, M.guarda - t0); ctx.translate(540, 700); ctx.scale(z, z); ctx.translate(-540, -700);
+  const ent = ease(k(t, t0, 0.6)), Y0 = 330, Y1 = 1100, h = (Y1 - Y0) * ent, XA = 340, XB = 600, G = 22;
+  ctx.fillStyle = '#4a4f5a'; for (const y of [Y0 - 70, Y1]) ctx.fillRect(XA - 40, y, XB - XA + 80, 70);
+  ctx.fillStyle = '#3a3e47'; ctx.fillRect(XA + G, Y0, XB - XA - 2 * G, 26); ctx.fillRect(XA + G, Y1 - 26, XB - XA - 2 * G, 26);
+  ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fillRect(XA + G, Y0 + 26, XB - XA - 2 * G, (Y1 - Y0 - 52) * ent);
+  const pane = (x, col, a) => { ctx.fillStyle = rgb(col, a); ctx.fillRect(x, Y0, G, h); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(x + 3, Y0, 3, h); };
+  pane(XA, [255, 170, 110], 0.75); pane(XB - G, mix([255, 190, 150], FRIO, frena), 0.8);
+  // rayos de calor: llegan al vidrio y rebotan
+  for (let i = 0; i < 6; i++) {
+    const u = ((t * 0.5 + i / 6) % 1), y = Y0 + 100 + i * 110;
+    let x = lerp(-40, 1000, u), yy = y;
+    if (frena > 0.5 && x > XA) { x = XA - (x - XA); yy = y - (lerp(-40, 1000, u) - XA) * 0.4; }
+    const a = Math.sin(Math.PI * u) * ent;
+    ctx.save(); ctx.globalCompositeOperation = 'screen';
+    const g = ctx.createRadialGradient(x, yy, 0, x, yy, 38); g.addColorStop(0, rgb([255, 210, 150], 0.9 * a)); g.addColorStop(1, rgb(SOL, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, yy, 38, 0, 7); ctx.fill(); ctx.restore();
+  }
+  ctx.restore();
+  rotulo(ctx, 70, 230, 'Afuera', '35 °C', SOL, easeOut(k(t, t0 + 0.3, 0.4)));
+  rotulo(ctx, W - 70, 230, 'Adentro', `${Math.round(lerp(28, 24, frena))} °C`, frena > 0.5 ? FRIO : [255, 190, 150], easeOut(k(t, t0 + 0.5, 0.4)), 'right');
+  const pc = easeOut(k(t, t0 + 0.9, 0.4));
+  if (pc > 0) { ctx.save(); ctx.globalAlpha = pc; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '700 34px "DM Sans"';
+    ctx.translate(470, 715); ctx.rotate(-Math.PI / 2); ctx.fillText('cámara de aire', 0, 12); ctx.restore(); }
+  rotulo(ctx, XB + 44, 600, 'Frena el calor', 'el aire rinde más', FRIO, easeOut(k(t, M.frena + 0.2, 0.4)), 'left', 46);
+  const pm = easeOut(k(t, t0 + 1.4, 0.4));
+  if (pm > 0) { ctx.save(); ctx.globalAlpha = pm; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.font = '600 32px "DM Sans"'; ctx.fillText('DVH · Línea Módena', 540, 228); ctx.restore(); }
+}
+
+function draw(t) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (t >= M.revisa && t < M.persiana) tomaBurlete(t);
+  else if (t >= M.cambias && t < M.guarda) tomaDVH(t);
+  else {
+    fondoVerano(t);
+    const e = new Escena(ctx, camKF(KF, t));
+    living(e, t);
+    e.dibujar(() => solAfuera(e, t));
+    iluminar(ctx, e, t, [
+      { p: [3.0, 0.6, 1.2], c: [255, 150, 90], r: 3.4, on: t => 0.35 + 0.65 * sol(t), glow: false },
+      { p: [0.6, 2.0, 1.6], c: [120, 160, 230], r: 2.2, on: t => 0.6 * acOn(t), glow: false },
+    ], [96, 82, 98]);
+    rayos(e, t);
+    rendijas(e, t);
+    lineasAire(ctx, e, FRESCO, t, acOn(t) * (t < M.guarda ? 1 : 0), FRIO);
+    lineasAire(ctx, e, CALOR, t, ease(k(t, M.burletes + 0.2, 0.5)) * (1 - 0.8 * ease(k(t, M.persiana, 1))), SOL, 0.6);
+    if (t < M.ventana + 1 && t > 0.3) { // LED del aire
+      const [x, y] = e.p(0.31, 2.4, 2.02); ctx.fillStyle = rgb(CELESTE, acOn(t)); ctx.beginPath(); ctx.arc(x, y, 6, 0, 7); ctx.fill();
+    }
+    if (t >= M.vidrio + 0.4 && t < M.revisa) {
+      const [ax, ay] = e.p(3.45, -0.05, 1.9);
+      (()=>{})(ctx, ax, ay, ax + 120, ay - 190, 'Vidrio simple', 'deja pasar el sol', SOL, ease(k(t, M.vidrio + 0.5, 0.5)), true);
+    }
+    if (t >= M.guarda) cierre(ctx, t, M.guarda);
+  }
+  // termómetro de la pieza
+  if (t < M.guarda && !(t >= M.revisa && t < M.persiana) && !(t >= M.cambias)) {
+    const tp = temp(t), col = tp >= 28 ? [255, 140, 90] : tp >= 26 ? [255, 196, 140] : FRIO;
+    const cambio = [M.persiana + 1.2, M.frena + 0.3].some(c => t > c && t < c + 0.3) ? 1.12 : 1;
+    ctx.save(); ctx.translate(80, 230); ctx.scale(cambio, cambio);
+    (()=>{})(ctx, 0, 0, `${tp} °C`, col, ease(k(t, 0.6, 0.4)), { icono: (c, x, y) => termometro(c, x, y, col) });
+    ctx.restore();
+  }
+  destello(ctx, t, [M.revisa, M.persiana, M.cambias, M.guarda]);
+  if (t < M.guarda) (()=>{})(ctx);
+  (()=>{})(ctx, SUBS, t, ['aire', 'enfría', 'ventana', 'burletes', 'calor', 'rendijas', 'vidrio', 'sol', 'duros', 'cortados', 'cambialos', 'persiana', 'doble', 'frena', 'rinde', 'guardá', 'verano']);
+}
+
+window.ready = Promise.all([init(), logoListo, document.fonts.load('800 66px "DM Sans"'), document.fonts.load('500 32px "DM Sans"')]).then(() => document.fonts.ready);
+window.frameJPEG = t => { draw(t); return cv.toDataURL('image/jpeg', 0.9); };
+</script>
+</body></html>
