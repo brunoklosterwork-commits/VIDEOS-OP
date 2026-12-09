@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#111}canvas{display:block;width:1080px;height:1920px}</style>
+</head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script type="module">
+// 10 · POV: el arquitecto dibujó un ventanal de 4 metros — vista previa (sin voz; el audio de tendencia se pone en Instagram).
+// Obra gris con el vano vacío → barrido → el mismo ambiente terminado, de noche, con el ventanal Módena.
+import { Escena } from '../../motor/iso.js';
+import { W, H, ease, easeOut, rebote, k } from '../../motor/op.js';
+import { rgb, lerp, rnd, FRIO, CALIDO, CELESTE, PARED, PARED2, CORTE, ALU, MADERA, MELA, logoListo, logoGrande, camKF, iluminar } from '../../motor/noche.js';
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const DUR = 9.0; window.DUR = DUR;
+const T = { l1: 0.25, l2: 2.0, barrido: 3.4, l3: 5.0, cta: 6.0 };
+const KF = [
+  [0, 112, [3.0, 1.6, 0.9], [540, 1000], 0],
+  [T.barrido + 0.6, 128, [3.0, 1.2, 1.0], [540, 1010], 3.0],
+];
+
+const GRIS = [150, 149, 145], GRIS2 = [136, 135, 131], PISO_GRIS = [118, 116, 112];
+
+function caja(e, terminado) {
+  const P = terminado ? PARED : GRIS, P2 = terminado ? PARED2 : GRIS2;
+  e.caja(-0.25, -0.25, -0.35, 6.5, 5.5, 0.35, { color: [70, 74, 84], suelo: true });
+  e.caja(0, 0, 0, 6, 5, 0.04, { color: terminado ? MADERA : PISO_GRIS, suelo: true });
+  // pared del fondo con vano de 4 m (x 1..5), dintel a 2,3 m
+  e.caja(-0.2, -0.2, 0, 1.2, 0.2, 2.7, { color: P, prof: -10 });
+  e.caja(1.0, -0.2, 2.3, 4.0, 0.2, 0.4, { color: P, prof: -10 });
+  e.caja(5.0, -0.2, 0, 1.0, 0.2, 2.7, { color: P, prof: -10 });
+  e.caja(-0.2, 0, 0, 0.2, 5, 2.7, { color: P2, prof: -11 });
+  e.caja(-0.2, -0.2, 2.7, 6.2, 0.2, 0.03, { color: CORTE, prof: -9 });
+  e.caja(-0.2, 0, 2.7, 0.2, 5, 0.03, { color: CORTE, prof: -9 });
+  e.caja(0, 5, 0, 6, 0.2, 0.3, { color: CORTE, prof: 50 });
+  e.caja(6, -0.2, 0, 0.2, 5.4, 0.3, { color: CORTE, prof: 51 });
+}
+
+function obraGris(e, t) {
+  caja(e, false);
+  // escombros, balde, bolsa y lamparita pelada
+  for (let i = 0; i < 9; i++) e.caja(1.2 + rnd(i) * 3.4, 0.4 + rnd(i + 5) * 1.2, 0.04, 0.12 + rnd(i + 9) * 0.18, 0.1 + rnd(i + 3) * 0.15, 0.06 + rnd(i + 7) * 0.08, { color: [128 + 20 * rnd(i), 124, 118] });
+  e.caja(4.2, 2.6, 0.04, 0.32, 0.32, 0.38, { color: [70, 78, 92] });
+  e.caja(1.4, 3.2, 0.04, 0.6, 0.4, 0.22, { color: [196, 186, 160] });
+  e.caja(3.0, 1.9, 0.6, 0.01, 0.01, 2.0, { color: [40, 40, 44], prof: 4.9 });
+  e.esfera(3.0, 1.9, 2.55, 0.08, { color: [255, 236, 190], sombra: false });
+}
+
+function terminado(e, t) {
+  caja(e, true);
+  e.caja(1.5, 1.3, 0.04, 3.0, 1.9, 0.01, { color: [180, 166, 146], suelo: true });
+  // ventanal Módena: 4 hojas corredizas con DVH, marco negro
+  const A = { color: [36, 38, 44], prof: -6 };
+  e.caja(1.0, -0.2, 0, 4.0, 0.2, 0.06, A); e.caja(1.0, -0.2, 2.24, 4.0, 0.2, 0.06, A);
+  e.caja(1.0, -0.2, 0, 0.06, 0.2, 2.3, A); e.caja(4.94, -0.2, 0, 0.06, 0.2, 2.3, A);
+  for (let i = 0; i < 4; i++) {
+    const x0 = 1.06 + i * 0.97, y0 = i % 2 ? -0.1 : -0.2, pr = -5 + (i % 2);
+    const H0 = { color: [44, 46, 52], prof: pr };
+    e.caja(x0, y0, 0.06, 0.97, 0.1, 0.05, H0); e.caja(x0, y0, 2.19, 0.97, 0.1, 0.05, H0);
+    e.caja(x0, y0, 0.06, 0.05, 0.1, 2.18, H0); e.caja(x0 + 0.92, y0, 0.06, 0.05, 0.1, 2.18, H0);
+    e.caja(x0 + 0.05, y0 + 0.03, 0.11, 0.87, 0.008, 2.08, { color: [150, 185, 245], opac: 0.22, prof: pr + 0.1 });
+    e.caja(x0 + 0.05, y0 + 0.07, 0.11, 0.87, 0.008, 2.08, { color: [150, 185, 245], opac: 0.18, prof: pr + 0.2 });
+  }
+  // living
+  e.caja(1.7, 2.7, 0.04, 2.6, 0.85, 0.42, { color: [92, 100, 116] });
+  e.caja(1.7, 3.25, 0.04, 2.6, 0.3, 0.85, { color: [84, 92, 108], prof: 6.2 });
+  e.caja(2.4, 1.7, 0.04, 1.2, 0.6, 0.34, { color: [60, 52, 46] });
+  e.caja(5.2, 0.3, 0.04, 0.05, 0.05, 1.5, { color: [40, 40, 44], prof: 5.6 });
+  e.esfera(5.22, 0.32, 1.5, 0.2, { color: [255, 224, 176], sombra: false });
+  e.esfera(0.5, 3.8, 0.04, 0.4, { color: [70, 110, 80] });
+  e.caja(0.05, 1.2, 0.04, 0.45, 1.6, 0.55, { color: MELA, prof: 2.0 });
+}
+
+const LUCES_T = [{ p: [5.22, 0.32, 1.6], c: [255, 210, 160], r: 4.4, on: () => 1 }, { p: [3.0, -0.3, 1.2], c: [90, 120, 190], r: 2.8, on: () => 0.8, glow: false }];
+const LUCES_G = [{ p: [3.0, 1.9, 2.5], c: [255, 230, 190], r: 3.6, on: () => 0.75, glow: [255, 236, 200] }];
+
+function ciudad(e, t) { // luces de la ciudad detrás del ventanal
+  for (let i = 0; i < 70; i++) {
+    const [x, y] = e.p(0.6 + rnd(i) * 4.8, -1.2 - rnd(i + 3) * 3, 0.2 + rnd(i + 7) * 2.4);
+    const a = 0.4 + 0.6 * rnd(i + 11) * (0.7 + 0.3 * Math.sin(t * 2 + i));
+    ctx.fillStyle = rgb(rnd(i + 2) > 0.7 ? [255, 210, 150] : [190, 210, 255], a);
+    ctx.fillRect(x, y, 3 + 3 * rnd(i + 4), 3 + 3 * rnd(i + 4));
+  }
+}
+
+function escenaGris(t) {
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2a2c33'); g.addColorStop(1, '#14151a');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const e = new Escena(ctx, camKF(KF, t)); obraGris(e, t); e.dibujar(() => ciudad(e, t));
+  iluminar(ctx, e, t, LUCES_G, [120, 122, 130]);
+}
+function escenaTerminada(t) {
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0c1224'); g.addColorStop(1, '#05070c');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const e = new Escena(ctx, camKF(KF, t)); terminado(e, t); e.dibujar(() => ciudad(e, t));
+  iluminar(ctx, e, t, LUCES_T, [52, 62, 100]);
+}
+
+function texto(t) {
+  const linea = (txt, y, t0, col = '#fff', tam = 62, f = 1) => {
+    const a = easeOut(k(t, t0, 0.35)) * f; if (a <= 0) return;
+    ctx.save(); ctx.globalAlpha = a; ctx.font = `800 ${tam}px "DM Sans"`; ctx.textAlign = 'center';
+    ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 24; ctx.fillStyle = col;
+    ctx.fillText(txt, 540, y + (1 - a) * 16); ctx.restore();
+  };
+  const fuera = 1 - ease(k(t, T.l3 - 0.4, 0.3));
+  linea('POV: el arquitecto dibujó', 300, T.l1, '#fff', 62, fuera);
+  linea('un ventanal de 4 metros', 375, T.l1 + 0.15, '#fff', 62, fuera);
+  linea('…y nadie preguntó cuánto sale', 480, T.l2, 'rgba(255,255,255,0.8)', 52, fuera);
+  linea('Nosotros sí te lo decimos.', 330, T.l3);
+  // CTA: píldora con palabra clave
+  const p = rebote(k(t, T.cta, 0.5));
+  if (p > 0) {
+    ctx.save(); ctx.translate(540, 470); ctx.scale(p, p);
+    ctx.font = '800 48px "DM Sans"'; const txt = 'Escribinos VENTANAL', w = ctx.measureText(txt).width + 90;
+    ctx.beginPath(); ctx.roundRect(-w / 2, -48, w, 96, 48); ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.fillStyle = '#0c1224'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, 0, 3);
+    ctx.restore();
+  }
+  logoGrande(ctx, 540, 1560, 130, easeOut(k(t, T.cta + 0.5, 0.5)));
+}
+
+function draw(t) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const b = ease(k(t, T.barrido, 0.9)), xb = lerp(-80, W + 80, b);
+  if (b < 1) { escenaGris(t); }
+  if (b > 0) {
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, xb, H); ctx.clip();
+    escenaTerminada(t); ctx.restore();
+    if (b < 1) { // línea del barrido con brillo
+      const g = ctx.createLinearGradient(xb - 60, 0, xb + 60, 0);
+      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.9)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(xb - 60, 0, 120, H);
+    }
+  }
+  texto(t);
+}
+
+window.ready = Promise.all([logoListo, document.fonts.load('800 62px "DM Sans"')]).then(() => document.fonts.ready);
+window.frameJPEG = t => { draw(t); return cv.toDataURL('image/jpeg', 0.9); };
+</script>
+</body></html>

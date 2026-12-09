@@ -112,12 +112,17 @@ def chime():
     return out / np.abs(out).max()
 
 
-def archivo(ruta, recorte=None):
-    """Carga un SFX real (mp3/wav) como array mono al SR del motor. recorte = segundos máximos."""
+def archivo(ruta, recorte=None, agudos=7000):
+    """Carga un SFX real (mp3/wav) como array mono al SR del motor.
+    recorte = segundos máximos. agudos = corte de agudos en Hz (suaviza; None para dejarlo crudo).
+    Bruno (8/12): los SFX tienen que ser sutiles, finos y suaves -> por defecto se recortan agudos y graves
+    y se les da entrada y salida suaves."""
     import subprocess
-    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', ruta, '-f', 'f32le', '-ac', '1', '-ar', str(SR), '-'],
+    af = ['-af', f'highpass=f=110,lowpass=f={agudos}'] if agudos else []
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', ruta, *af, '-f', 'f32le', '-ac', '1', '-ar', str(SR), '-'],
                          capture_output=True, check=True).stdout
     s = np.frombuffer(raw, dtype=np.float32).copy()
     if recorte: s = s[:int(recorte * SR)]
-    if len(s) > 400: s[-400:] *= np.linspace(1, 0, 400)  # sin clic al cortar
+    a = min(len(s) // 4, int(0.008 * SR)); s[:a] *= np.linspace(0, 1, a)           # ataque suave
+    f = min(len(s) // 3, int(0.12 * SR)); s[-f:] *= np.linspace(1, 0, f) ** 2     # cola suave, sin clic
     return s / (np.abs(s).max() + 1e-9)

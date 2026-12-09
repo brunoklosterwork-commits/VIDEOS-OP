@@ -69,3 +69,9 @@ Bruno: "tiene que ser algo super super serio... de ahora en más el contenido ti
   Script: `portadas/hacer.py`.
 - Títulos técnicos y afirmativos (no preguntas de gancho ni emojis): "Condensación en carpinterías", "Medición de vanos".
 - Nada de personajes caricaturescos en piezas nuevas.
+
+## SFX: sutiles, finos y suaves (Bruno, 8/12)
+- `archivo()` ya recorta graves (<110 Hz) y agudos (>7 kHz por defecto; 4,5–6 kHz para los que brillan), con ataque y cola suaves.
+- Un solo SFX protagonista por video (el del momento clave, ej. el barrido); el resto apenas se oye (ganancias 0,07–0,15).
+- Videos sin voz (para subir con audio de tendencia): mezcla final con `loudnorm=I=-26:TP=-8`, no -16.
+- Nada de clicks secos para textos: usar un aire suave (air-woosh-quick con agudos a 5 kHz) o nada.
