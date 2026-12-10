@@ -26,17 +26,17 @@ async function init() { const fr = (await (await fetch('frases.txt')).text()).tr
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
 renderer.setSize(W, H); renderer.setPixelRatio(1); renderer.setClearColor(0x000000, 0);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.5;
 const scene = new THREE.Scene();
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.03).texture; scene.environmentIntensity = 0.9;
-const key = new THREE.DirectionalLight(0xfff2e6, 2.6); key.position.set(-2, 5, 4); key.castShadow = true;
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.03).texture; scene.environmentIntensity = 1.3;
+const key = new THREE.DirectionalLight(0xfff2e6, 3.4); key.position.set(-2, 5, 4); key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 5; key.shadow.bias = -0.0004;
 Object.assign(key.shadow.camera, { left: -2.5, right: 2.5, top: 2.5, bottom: -2.5, near: 0.5, far: 15 }); scene.add(key);
 const rim = new THREE.DirectionalLight(0x7fb0ff, 2.0); rim.position.set(3, 2, -3); scene.add(rim);
-scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x202833, 0.5));
+scene.add(new THREE.HemisphereLight(0xdfeaff, 0x3a4452, 1.0));
 
 // ---------- materiales ----------
-const aluNegro = new THREE.MeshPhysicalMaterial({ color: 0x22252b, metalness: 0.85, roughness: 0.38, clearcoat: 0.4, clearcoatRoughness: 0.25 });
+const aluNegro = new THREE.MeshPhysicalMaterial({ color: 0x34383f, metalness: 0.8, roughness: 0.3, clearcoat: 0.4, clearcoatRoughness: 0.25 });
 const corte = new THREE.MeshStandardMaterial({ color: 0xb9bec7, metalness: 1, roughness: 0.25 });   // cara cortada: aluminio crudo
 const vidrio = new THREE.MeshPhysicalMaterial({ color: 0xcfe8ff, roughness: 0.05, transparent: true, opacity: 0.18, clearcoat: 1, depthWrite: false });
 const agua = new THREE.MeshPhysicalMaterial({ color: 0x3d8cff, roughness: 0.08, transparent: true, opacity: 0.55, clearcoat: 1, emissive: 0x0b2a66, emissiveIntensity: 0.4 });
@@ -87,7 +87,7 @@ const rielSlots = [-0.45, 0.05, 0.5].map((x, i) => { const m = new THREE.Mesh(ne
 // tapón de silicona sobre el primer desagüe
 const sil = new THREE.Mesh(new THREE.SphereGeometry(0.06, 24, 16), silM); sil.scale.set(1.6, 0.6, 0.5); sil.position.set(0.25, 0.06, 0.31); marco.add(sil);
 // gotas (instanced): lluvia sobre el marco, chorros que salen de los desagües, derrame hacia adentro
-const NG = 160, gotas = new THREE.InstancedMesh(new THREE.SphereGeometry(0.009, 12, 10), gotaM, NG); gotas.frustumCulled = false; scene.add(gotas);
+const NG = 220, gotas = new THREE.InstancedMesh(new THREE.SphereGeometry(0.009, 12, 10), gotaM, NG); gotas.frustumCulled = false; scene.add(gotas);
 const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), S1 = new THREE.Vector3(1, 1, 1), S0 = new THREE.Vector3(0, 0, 0);
 marco.rotation.y = -0.35;
 
@@ -98,7 +98,7 @@ const KF = [ // t, objetivo (local del marco), desplazamiento (mundo), duración
   [0, V(0.25, 0.08, 0.3), V(0.55, 0.3, 1.5), 0],
   [M.salida, V(0.25, 0.02, 0.34), V(0.7, 0.3, 1.7), 1.2],
   [M.llueve, V(-0.8, 0.15, 0), V(-1.3, 0.9, 1.3), 1.4],
-  [M.ranuras, V(-0.3, 0.1, 0.2), V(-0.75, 0.55, 1.35), 1.4],
+  [M.ranuras, V(0.2, 0.08, 0.28), V(-0.35, 0.5, 1.6), 1.4],
   [M.problema, V(0.2, 0.08, 0.3), V(0.6, 0.45, 1.8), 1.1],
   [M.fuerte, V(-0.8, 0.18, 0), V(-1.4, 1.0, 1.5), 1.3],
   [M.op, V(0.0, 0.1, 0.25), V(0.5, 0.8, 3.3), 1.3],
@@ -139,7 +139,7 @@ function actualizar(t) {
   const tp = tapado(t); sil.scale.set(1.6 * tp + 0.0001, 0.6 * tp + 0.0001, 0.5 * tp + 0.0001);
   // gotas
   let n = 0; const ll = lluvia(t), rb = rebalsa(t);
-  const pon = (x, y, z, s = 1) => { if (n >= NG) return; mtx.compose(marco.localToWorld(new THREE.Vector3(x, y, z)), q, s > 0 ? new THREE.Vector3(s, s, s) : S0); gotas.setMatrixAt(n++, mtx); };
+  const pon = (x, y, z, s = 1, sy = 1) => { if (n >= NG) return; mtx.compose(marco.localToWorld(new THREE.Vector3(x, y, z)), q, s > 0 ? new THREE.Vector3(s, s * sy, s) : S0); gotas.setMatrixAt(n++, mtx); };
   for (let i = 0; i < 60; i++) { // lluvia que cae sobre el marco y el vidrio exterior
     if (rnd(i + 3) > ll * 0.8) continue;
     const per = 0.55 + rnd(i) * 0.3, u = ((t / per + rnd(i + 9)) % 1);
@@ -149,9 +149,9 @@ function actualizar(t) {
   const abiertos = slots.filter(s => (s.t0 < 0 || t > s.t0 + 0.3) && !(s.t0 < 0 && tapado(t) > 0.5));
   const sale = Math.max(ease(k(t, M.salida, 0.5)) * 0.8, 0) * (nivelAgua(t) > 0.012 || t < M.llueve ? 1 : 0.3);
   abiertos.forEach((s, j) => {
-    for (let i = 0; i < 9; i++) {
-      const u = ((t * 1.3 + i / 9 + j * 0.13) % 1); if (sale < 0.2) continue;
-      pon(s.x + (rnd(i + j * 7) - 0.5) * 0.04, 0.06 - u * u * 0.7, 0.31 + u * 0.18, 0.9);
+    for (let i = 0; i < 14; i++) {
+      const u = ((t * 1.3 + i / 14 + j * 0.13) % 1); if (sale < 0.2) continue;
+      pon(s.x + (rnd(i + j * 7) - 0.5) * 0.03, 0.06 - u * u * 0.7, 0.31 + u * 0.18, 1.2, 2.6);
     }
   });
   // derrame hacia adentro (sobre la pared interior)
@@ -164,7 +164,7 @@ function actualizar(t) {
 }
 
 // ---------- 2D ----------
-const BG = { lluvia: [[44, 74, 99], [12, 24, 38]], alarma: [[92, 40, 46], [24, 10, 16]], ok: [[34, 78, 120], [8, 22, 40]] };
+const BG = { lluvia: [[96, 136, 168], [34, 58, 82]], alarma: [[150, 74, 76], [52, 22, 28]], ok: [[86, 146, 200], [26, 56, 90]] };
 function fondo(t) {
   const al = ease(k(t, M.fuerte + 1.5, 1.2)) * (1 - ease(k(t, M.op + 0.6, 1.0)));
   const ok = ease(k(t, M.op + 0.8, 1.0));
@@ -211,6 +211,17 @@ function marca(ctx2, p, txt, col) { // cruz roja / tilde azul grande
   ctx.stroke(); ctx.restore();
 }
 
+function aPantalla(x, y, z) { const v = marco.localToWorld(new THREE.Vector3(x, y, z)).project(cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H, v.z]; }
+function rotuloPieza(p, punto, dx, dy, txt, col = [255, 255, 255]) {
+  if (p <= 0) return; const [ax, ay, z] = aPantalla(...punto); if (z > 1) return;
+  const bx = ax + dx, by = ay + dy, u = easeOut(Math.min(1, p));
+  ctx.save(); ctx.globalAlpha = Math.min(1, p * 1.4); ctx.strokeStyle = rgb(col); ctx.fillStyle = rgb(col); ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(ax, ay, 7, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(lerp(ax, bx, u), lerp(ay, by, u)); ctx.stroke();
+  if (u > 0.95) { ctx.font = '800 44px "DM Sans"'; ctx.textAlign = dx < 0 ? 'right' : 'left'; ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 14; ctx.fillText(txt, bx + (dx < 0 ? -14 : 14), by); }
+  ctx.restore();
+}
 function draw(t) {
   actualizar(t); camara(t); renderer.render(scene, cam);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -230,6 +241,12 @@ function draw(t) {
   cartel('MANTENELOS LIMPIOS', 250, ven(t, M.limpios, M.fin + 0.2), AZUL);
   marca(ctx, rebote(k(t, M.silicona + 0.4, 0.4)) * (1 - k(t, M.limpios, 0.2)), 'x', ROJO);
   marca(ctx, rebote(k(t, M.limpios + 0.4, 0.4)) * (1 - k(t, M.fin, 0.2)), 'v', AZUL);
+  const rp = (a, b) => k(t, a, 0.4) * (1 - k(t, b - 0.3, 0.3));
+  rotuloPieza(rp(M.llueve + 0.8, M.ranuras), [-0.8, 0.33, -0.29], -150, -110, 'MARCO');
+  rotuloPieza(rp(M.llueve + 1.1, M.ranuras), [-0.8, 0.12, 0.135], 170, 120, 'RIEL');
+  rotuloPieza(rp(M.llueve + 1.4, M.ranuras), [-0.6, 0.28, 0.135], -170, -60, 'HOJA');
+  rotuloPieza(rp(M.ranuras + 0.9, M.problema), [0.25, 0.06, 0.31], 180, 140, 'DESAGÜE', AZUL);
+  rotuloPieza(rp(M.rebalsa, M.op), [-0.75, 0.36, -0.31], 150, -170, 'HACIA ADENTRO', ROJO);
   seguir(t, M.seguir);
   if (t < M.fin) firma(ctx, 0.9);
   logoGrande(ctx, W / 2, 1420, 150, easeOut(k(t, M.fin, 0.5)));

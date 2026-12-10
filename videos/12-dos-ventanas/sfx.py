@@ -1,0 +1,18 @@
+import sys, json; sys.path.insert(0, '../../motor')
+from sonidos import *
+S = '../../sonidos/'
+p = Pista(30.6)
+M = dict(doble=1.68, dentro=5.8, c1=7.16, simple=8.37, dvh=9.14, c2=10.15, seguir=11.2, epdm=13.05, c3=14.48, plastico=15.03, rulem=16.61, c4=17.58, varios=19.67, cinco=21.55, empana=22.9, otra=25.24, compra=26.69)
+tap = archivo(S + 'switch-tap.mp3', 0.25, agudos=5000)
+aire = archivo(S + 'air-woosh-quick.mp3', 0.45, agudos=5000)
+p.fx(M['doble'] - 0.4, archivo(S + 'paper-slide.mp3', 0.5, agudos=5000), 0.12)
+p.fx(M['doble'], archivo(S + 'paper-slide.mp3', 0.5, agudos=5000), 0.12)
+p.fx(M['dentro'], archivo(S + 'swoosh-slow.mp3', 1.2, agudos=6000), 0.25)
+for c in ('c1', 'c2', 'c3', 'c4'): p.fx(M[c], aire, 0.12)
+for c in ('simple', 'dvh', 'epdm', 'plastico', 'rulem', 'varios'): p.fx(M[c], tap, 0.1)
+p.fx(M['seguir'] + 1.0, tap, 0.14)
+p.fx(M['cinco'] - 0.1, archivo(S + 'swoosh-slow.mp3', 1.4, agudos=6000), 0.3)
+p.fx(M['empana'] + 0.8, archivo(S + 'water-bubble.mp3', 0.6, agudos=4500), 0.12)
+p.fx(M['otra'], archivo(S + 'sparkle-touch.mp3', 1.0, agudos=5500), 0.1)
+p.fx(M['compra'], aire, 0.1)
+p.guardar('sfx.wav', voz='voz.mp3'); print('ok')
