@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#111}canvas{display:block;width:1080px;height:1920px}</style>
+<script type="importmap">{"imports":{"three":"../../motor/vendor/three/three.module.js","three/addons/":"../../motor/vendor/three/examples/jsm/"}}</script>
+</head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script type="module">
+// Prueba de estilo "El detalle que nadie mira" (como el reel del tornillo): una sola pieza en primer plano,
+// 3D real con luz de estudio, corte que revela el interior, carteles técnicos y el pedido de seguir a mitad de video.
+// Pieza: esquina de un DVH cortada (vidrio + separador de aluminio con desecante + sellador).
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { ease, easeOut, rebote, k } from '../../motor/op.js';
+import { rgb, lerp, rnd, logoListo, logoGrande } from '../../motor/noche.js';
+
+const W = 1080, H = 1920, DUR = 11.0; window.DUR = DUR;
+const out = document.getElementById('c'), ctx = out.getContext('2d');
+const AZUL = 0x2f6bff, AZ = [90, 150, 255];
+
+// ---------- mundo ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+const pm = new THREE.PMREMGenerator(renderer);
+scene.environment = pm.fromScene(new RoomEnvironment(), 0.03).texture; scene.environmentIntensity = 0.8;
+// fondo de estudio: degradé grafito (lo pinto en 2D detrás, el render va con alfa)
+renderer.setClearColor(0x000000, 0);
+const key = new THREE.DirectionalLight(0xffffff, 3.0); key.position.set(-3, 6, 5); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 6; key.shadow.blurSamples = 16; key.shadow.bias = -0.0003;
+Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 0.5, far: 20 });
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x8fb4ff, 1.6); rim.position.set(4, 2, -4); scene.add(rim);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x30343c, 0.35));
+// piso que recibe sombra
+const piso = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.35 }));
+piso.rotation.x = -Math.PI / 2; piso.position.y = -0.001; piso.receiveShadow = true; scene.add(piso);
+
+// ---------- materiales ----------
+const vidrio = new THREE.MeshPhysicalMaterial({ color: 0xbfe3dc, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.12,
+  clearcoat: 1, clearcoatRoughness: 0.03, side: THREE.DoubleSide, depthWrite: false });
+const cantoVidrio = new THREE.MeshPhysicalMaterial({ color: 0x5fb59f, roughness: 0.1, transparent: true, opacity: 0.85 });
+const alu = new THREE.MeshPhysicalMaterial({ color: 0xc9ced6, metalness: 1, roughness: 0.32, clearcoat: 0.2 });
+const sellador = new THREE.MeshStandardMaterial({ color: 0x15161a, roughness: 0.75 });
+const butilo = new THREE.MeshStandardMaterial({ color: 0x23252b, roughness: 0.55 });
+const grano = new THREE.MeshStandardMaterial({ color: 0xe9e2d2, roughness: 0.9 });
+const brillo = new THREE.MeshBasicMaterial({ color: AZUL, transparent: true, opacity: 0 });
+
+// ---------- pieza: muestra de DVH 4 / 12 / 4 (1 unidad = 10 cm), como las muestras de mostrador ----------
+const pieza = new THREE.Group(); scene.add(pieza);
+const L = 1.2, A = 1.0, e = 0.04, gap = 0.12, h = 0.08, t = 0.007, se = 0.014;
+const zIn = gap / 2 + e / 2;
+for (const z of [-zIn, zIn]) {
+  const v = new THREE.Mesh(new THREE.BoxGeometry(L, A, e), vidrio); v.position.set(0, A / 2, z); v.renderOrder = 2; pieza.add(v);
+  const bordes = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(L, A, e)), new THREE.LineBasicMaterial({ color: 0xd8fff4, transparent: true, opacity: 0.55 }));
+  bordes.position.copy(v.position); pieza.add(bordes);
+  for (const [w, hh, x, y] of [[L, 0.006, 0, A - 0.003], [0.006, A, L / 2 - 0.003, A / 2], [L, 0.006, 0, 0.003], [0.006, A, -L / 2 + 0.003, A / 2]]) {
+    const c = new THREE.Mesh(new THREE.BoxGeometry(w, hh, e * 1.01), cantoVidrio); c.position.set(x, y, z); pieza.add(c);
+  }
+}
+function hueco(x0, x1, y0, y1) { // rectángulo hueco (perfil de aluminio de pared t)
+  const s = new THREE.Shape(); s.moveTo(x0, y0); s.lineTo(x1, y0); s.lineTo(x1, y1); s.lineTo(x0, y1); s.lineTo(x0, y0);
+  const p = new THREE.Path(); p.moveTo(x0 + t, y0 + t); p.lineTo(x1 - t, y0 + t); p.lineTo(x1 - t, y1 - t); p.lineTo(x0 + t, y1 - t); p.lineTo(x0 + t, y0 + t);
+  s.holes.push(p); return s;
+}
+// separador superior: a lo largo de x, sección (z, y); su extremo izquierdo queda cortado a la vista
+const yTop = A - se - h;
+const sepH = new THREE.Mesh(new THREE.ExtrudeGeometry(hueco(-gap / 2, gap / 2, 0, h), { depth: L - se, bevelEnabled: false }), alu);
+sepH.rotation.y = Math.PI / 2; sepH.position.set(-L / 2, yTop, 0); sepH.castShadow = true; pieza.add(sepH);
+// separador derecho: a lo largo de y
+const sepV = new THREE.Mesh(new THREE.ExtrudeGeometry(hueco(-h, 0, -gap / 2, gap / 2), { depth: yTop, bevelEnabled: false }), alu);
+sepV.rotation.x = -Math.PI / 2; sepV.position.set(L / 2 - se, 0, 0); sepV.castShadow = true; pieza.add(sepV);
+// sellador perimetral negro por fuera del separador
+const s1 = new THREE.Mesh(new THREE.BoxGeometry(L, se, gap), sellador); s1.position.set(0, A - se / 2, 0); pieza.add(s1);
+const s2 = new THREE.Mesh(new THREE.BoxGeometry(se, A - se, gap), sellador); s2.position.set(L / 2 - se / 2, (A - se) / 2, 0); pieza.add(s2);
+// cordón de butilo entre separador y vidrio
+for (const z of [-gap / 2 - 0.002, gap / 2 + 0.002]) {
+  const b = new THREE.Mesh(new THREE.BoxGeometry(L - se, h * 0.7, 0.004), butilo); b.position.set(-se / 2, yTop + h / 2, z); pieza.add(b);
+}
+// granos de desecante adentro del separador superior (se ven por el corte de la izquierda)
+const NG = 420, granos = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.0055, 1), grano, NG); granos.castShadow = true;
+const mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+const posG = [];
+for (let i = 0; i < NG; i++) posG.push([-L / 2 + 0.008 + rnd(i) * 0.22, yTop + t + 0.0055 + rnd(i + 3) * (h - 2 * t - 0.018), (rnd(i + 7) - 0.5) * (gap - 2 * t - 0.011)]);
+pieza.add(granos);
+// anillo de resalte azul en el corte
+const anillo = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.0018, 12, 64), brillo); anillo.position.set(-L / 2 - 0.01, yTop + h / 2, 0); anillo.rotation.y = Math.PI / 2; pieza.add(anillo);
+pieza.rotation.set(0, -0.55, 0);
+
+// ---------- cámara (objetivos en coordenadas de la pieza) ----------
+const cam = new THREE.PerspectiveCamera(26, W / H, 0.01, 100);
+const P = (x, y, z) => new THREE.Vector3(x, y, z);
+const KF = [ // t, objetivo (local de la pieza), desplazamiento de la cámara (mundo)
+  [0.0, P(0.0, 0.55, 0), P(-2.6, 1.5, 6.2)],
+  [3.0, P(-0.3, 0.75, 0), P(-2.0, 0.8, 3.2)],
+  [6.0, P(-0.6, yTop + h / 2, 0), P(-0.75, 0.25, 0.55)],
+  [8.7, P(-0.6, yTop + h / 2, 0), P(-0.62, 0.18, 0.42)],
+  [11, P(0.0, 0.55, 0), P(-2.5, 1.3, 5.6)],
+];
+function camara(tt) {
+  let i = 0; while (i + 1 < KF.length - 1 && tt >= KF[i + 1][0]) i++;
+  const a = KF[i], b = KF[i + 1], u = ease(Math.min(1, Math.max(0, (tt - a[0]) / (b[0] - a[0]))));
+  pieza.updateMatrixWorld();
+  const obj = pieza.localToWorld(new THREE.Vector3().lerpVectors(a[1], b[1], u));
+  cam.position.copy(obj).add(new THREE.Vector3().lerpVectors(a[2], b[2], u)); cam.lookAt(obj);
+}
+
+// ---------- 2D: fondo, carteles, subtítulos ----------
+function fondo() {
+  const g = ctx.createRadialGradient(W * 0.45, H * 0.38, 100, W / 2, H / 2, H * 0.75);
+  g.addColorStop(0, '#5a606b'); g.addColorStop(0.55, '#2e3239'); g.addColorStop(1, '#121418');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+function cartel(txt, y, p) { // caja oscura con barra azul (como el reel del tornillo, en clave OP)
+  if (p <= 0) return;
+  ctx.save(); ctx.font = '800 46px "DM Sans"'; const w = ctx.measureText(txt).width + 64, h = 82, x = (W - w) / 2;
+  ctx.globalAlpha = Math.min(1, p); const dx = (1 - easeOut(Math.min(1, p))) * -30;
+  ctx.fillStyle = 'rgba(10,12,16,0.86)'; ctx.fillRect(x + dx, y - h / 2, w, h);
+  ctx.fillStyle = rgb(AZ); ctx.fillRect(x + dx, y - h / 2, 8, h);
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, x + dx + w / 2 + 4, y + 2);
+  ctx.restore();
+}
+function palabra(txt, p, col = '#fff') { // palabra clave grande en el tercio inferior
+  if (p <= 0) return;
+  ctx.save(); ctx.globalAlpha = Math.min(1, p); ctx.font = '800 96px "DM Sans"'; ctx.textAlign = 'center';
+  ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 30; ctx.fillStyle = col;
+  ctx.fillText(txt, W / 2, 1330 + (1 - easeOut(Math.min(1, p))) * 20); ctx.restore();
+}
+function seguir(t, t0) { // pedido de seguir a mitad de video
+  const p = rebote(k(t, t0, 0.5)), f = 1 - ease(k(t, t0 + 2.2, 0.3)); if (p <= 0 || f <= 0) return;
+  ctx.save(); ctx.globalAlpha = f; ctx.translate(W / 2, 1560); ctx.scale(p, p);
+  ctx.font = '600 34px "DM Sans"'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.fillText('Seguinos para aprender a elegir aberturas', 0, -70);
+  const tap = ease(k(t, t0 + 1.0, 0.25)), lleno = tap > 0.5;
+  const w = 260, h = 80; ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 18);
+  ctx.fillStyle = lleno ? 'rgba(255,255,255,0.14)' : rgb([0, 149, 246]); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = '700 38px "DM Sans"'; ctx.textBaseline = 'middle'; ctx.fillText(lleno ? 'Siguiendo' : 'Seguir', 0, 2);
+  // dedo/toque
+  const tq = k(t, t0 + 0.7, 0.6); if (tq > 0 && tq < 1) { ctx.globalAlpha = f * (1 - tq); ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(70, 10, 20 + 40 * tq, 0, 7); ctx.stroke(); }
+  ctx.restore();
+}
+
+function draw(t) {
+  // corte: la pieza "se abre" moviendo un poco el vidrio de adelante para dejar ver la cámara de aire
+  const abre = ease(k(t, 3.2, 1.2));
+  // granos: caen al lugar
+  for (let i = 0; i < NG; i++) {
+    const [x, y, z] = posG[i], p = easeOut(k(t, 3.6 + rnd(i + 11) * 1.2, 0.5));
+    q.setFromEuler(new THREE.Euler(rnd(i) * 6, rnd(i + 1) * 6, 0)); sc.setScalar(0.6 + 0.6 * rnd(i + 2));
+    mtx.compose(new THREE.Vector3(x, y, z), q, p > 0 ? sc.clone().multiplyScalar(p) : new THREE.Vector3(0, 0, 0)); granos.setMatrixAt(i, mtx);
+  }
+  granos.instanceMatrix.needsUpdate = true;
+  brillo.opacity = 0.9 * ease(k(t, 5.2, 0.4)) * (1 - ease(k(t, 8.8, 0.4)));
+  anillo.scale.setScalar(1 + 0.08 * Math.sin(t * 6));
+  pieza.rotation.y = -0.55 + 0.04 * Math.sin(t * 0.5);
+  camara(t);
+  renderer.render(scene, cam);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  fondo(); ctx.drawImage(renderer.domElement, 0, 0);
+  // texto
+  const g1 = easeOut(k(t, 0.2, 0.4)) * (1 - ease(k(t, 3.0, 0.3)));
+  if (g1 > 0) { ctx.save(); ctx.globalAlpha = g1; ctx.font = '800 78px "DM Sans"'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
+    ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 30; ctx.fillText('Adentro de un doble', W / 2, 300); ctx.fillText('vidrio hay arena.', W / 2, 390); ctx.restore(); }
+  cartel('LA CÁMARA DE AIRE', 260, k(t, 3.2, 0.4) * (1 - k(t, 5.0, 0.3)));
+  cartel('DESECANTE · TAMIZ MOLECULAR', 260, k(t, 5.2, 0.4) * (1 - k(t, 8.6, 0.3)));
+  palabra('separador', k(t, 3.4, 0.3) * (1 - k(t, 5.0, 0.2)));
+  palabra('desecante', k(t, 5.3, 0.3) * (1 - k(t, 6.4, 0.2)), rgb([150, 192, 255]));
+  seguir(t, 6.5);
+  cartel('NUNCA SE EMPAÑA POR DENTRO', 260, k(t, 9.0, 0.4));
+  logoGrande(ctx, W / 2, 1600, 110, easeOut(k(t, 9.6, 0.5)));
+}
+
+window.ready = Promise.all([logoListo, document.fonts.load('800 96px "DM Sans"'), document.fonts.load('600 34px "DM Sans"')]).then(() => document.fonts.ready);
+window.frameJPEG = t => { draw(t); return out.toDataURL('image/jpeg', 0.92); };
+</script>
+</body></html>
