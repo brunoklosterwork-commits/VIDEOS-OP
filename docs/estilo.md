@@ -75,3 +75,13 @@ Bruno: "tiene que ser algo super super serio... de ahora en más el contenido ti
 - Un solo SFX protagonista por video (el del momento clave, ej. el barrido); el resto apenas se oye (ganancias 0,07–0,15).
 - Videos sin voz (para subir con audio de tendencia): mezcla final con `loudnorm=I=-26:TP=-8`, no -16.
 - Nada de clicks secos para textos: usar un aire suave (air-woosh-quick con agudos a 5 kHz) o nada.
+
+## Serie "El detalle que nadie mira" (estilo tornillo) — decidido 10/12
+Referencias: @autoperforantestel.ben "Cada tornillo es un agujero en tu techo" y @rafa_reyes_estructuras "Sin estas X…".
+- Una sola pieza en primer plano, 3D real (three.js: metal, vidrio, sombras suaves, luz de estudio + contraluz). Prueba: `estilo/prueba-detalle-3d/`.
+- Fondo: formal pero con color, nunca gris aburrido → ambientes según la historia (cielo de lluvia, atardecer con viento, noche fría).
+- Acento: ROJO marca el problema (anillos, rendijas, flechas), AZUL la solución.
+- Carteles: caja oscura con barra de color (roja o azul) + palabra clave grande en el tercio inferior.
+- Voz: masculina grave, tono técnico-documental (no Sofía en esta serie).
+- A mitad del video: botón "Seguir" animado que se toca ("Seguinos para aprender a elegir aberturas").
+- Estructura: gancho sobre un detalle chico con consecuencia grande → cómo funciona → [Seguir] → el problema → la solución.
