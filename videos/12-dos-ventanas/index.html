@@ -216,7 +216,7 @@ function draw(t) {
     ctx.save(); ctx.globalAlpha = Math.sin(Math.PI * ff); ctx.fillStyle = 'rgba(20,24,30,0.75)'; ctx.beginPath(); ctx.roundRect(W / 2 - 230, 860, 460, 140, 24); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.font = '800 84px "DM Sans"'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('▶▶ 2031', W / 2, 935); ctx.restore(); }
   for (const c of [M.dentro, M.cinco + 0.4]) { const d = k(t, c, 0.18); if (d > 0 && d < 1) { ctx.fillStyle = `rgba(255,255,255,${0.3 * (1 - d)})`; ctx.fillRect(0, 0, W, H); } }
-  if (t < M.compra) firma(ctx, 0.9);
+  if (t < M.compra) { ctx.save(); if (!(t >= M.dentro && t < M.cinco)) ctx.filter = 'invert(1)'; firma(ctx, 0.9); ctx.restore(); }  // logo negro sobre la pared clara
   if (t < M.compra) dibujarSub(ctx, SUBS, t, ['idénticas', 'doble', 'diferencia', 'iguales', 'dentro', 'vidrio', 'burletes', 'epdm', 'ruedas', 'rulemán', 'desagües', 'riel', 'cinco', 'años', 'empaña', 'agua', 'igual']);
 }
 
