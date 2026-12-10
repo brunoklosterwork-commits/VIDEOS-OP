@@ -1,0 +1,22 @@
+"""SFX del 11 (desagües). Sutiles; render.py los agacha bajo la voz."""
+import sys; sys.path.insert(0, '../../motor')
+from sonidos import *
+S = '../../sonidos/'
+p = Pista(28.4)
+M = dict(salida=3.16, llueve=4.71, ranuras=7.88, seguir=9.2, unSolo=11.46, fuerte=13.93, rebalsa=17.37, op=18.89, riel=21.2, silicona=23.96, limpios=25.62, fin=26.9)
+aire = archivo(S + 'air-woosh-quick.mp3', 0.45, agudos=5000)
+gota = archivo(S + 'water-drop-cave.mp3', 0.5, agudos=4500)
+for i, tt in enumerate([0.4, 1.3, 2.2]): p.fx(tt, gota, 0.08)
+p.fx(M['salida'], archivo(S + 'water-bubble.mp3', 0.6, agudos=4500), 0.12)
+p.fx(M['llueve'] - 0.1, archivo(S + 'swoosh-slow.mp3', 1.4, agudos=6000), 0.25)
+p.fx(M['seguir'] + 1.0, archivo(S + 'switch-tap.mp3', 0.25, agudos=5000), 0.15)
+p.fx(M['unSolo'], archivo(S + 'hit-weak.mp3', 0.4, agudos=4000), 0.15)
+p.fx(M['fuerte'], archivo(S + 'swoosh-slow.mp3', 1.4, agudos=6000), 0.2)
+p.fx(M['rebalsa'], archivo(S + 'liquid-bubble.mp3', 0.8, agudos=4500), 0.14)
+for i in range(3): p.fx(M['op'] + 0.5 + i * 0.25, archivo(S + 'switch-tap.mp3', 0.25, agudos=5000), 0.1)
+p.fx(M['op'] + 1.3, archivo(S + 'sparkle-touch.mp3', 1.0, agudos=5500), 0.1)
+for i in range(3): p.fx(M['riel'] + i * 0.18, archivo(S + 'switch-tap.mp3', 0.25, agudos=5000), 0.08)
+p.fx(M['silicona'] + 0.4, archivo(S + 'hit-weak.mp3', 0.4, agudos=4000), 0.14)
+p.fx(M['limpios'] + 0.4, archivo(S + 'sparkle-touch.mp3', 1.0, agudos=5500), 0.12)
+p.fx(M['fin'], aire, 0.1)
+p.guardar('sfx.wav', voz='voz.mp3'); print('ok')
