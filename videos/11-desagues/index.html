@@ -95,8 +95,9 @@ marco.rotation.y = -0.35;
 const cam = new THREE.PerspectiveCamera(28, W / H, 0.01, 100);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const KF = [ // t, objetivo (local del marco), desplazamiento (mundo), duración
-  [0, V(0.25, 0.08, 0.3), V(0.55, 0.3, 1.5), 0],
-  [M.salida, V(0.25, 0.02, 0.34), V(0.7, 0.3, 1.7), 1.2],
+  [0, V(-0.3, 0.2, 0), V(-2.0, 1.7, 2.9), 0],
+  [0.04, V(0.25, 0.08, 0.3), V(0.55, 0.3, 1.5), 2.2],
+  [M.salida, V(0.25, 0.02, 0.34), V(0.75, 0.25, 1.6), 1.2],
   [M.llueve, V(-0.8, 0.15, 0), V(-1.3, 0.9, 1.3), 1.4],
   [M.ranuras, V(0.2, 0.08, 0.28), V(-0.35, 0.5, 1.6), 1.4],
   [M.problema, V(0.2, 0.08, 0.3), V(0.6, 0.45, 1.8), 1.1],
@@ -123,7 +124,7 @@ function nivelAgua(t) {
   n -= 0.34 * ease(k(t, M.op + 1.2, 2.2));                            // más desagües: baja
   return Math.max(0.006, n);
 }
-const lluvia = t => Math.max(ease(k(t, M.llueve, 0.8)) * (1 - 0.5 * ease(k(t, M.ranuras + 1.5, 1))), 1.6 * ease(k(t, M.fuerte, 0.8)) * (1 - ease(k(t, M.consejo - 0.5, 1))));
+const lluvia = t => Math.max(0.55 * (1 - ease(k(t, M.salida, 1.0))), ease(k(t, M.llueve, 0.8)) * (1 - 0.5 * ease(k(t, M.ranuras + 1.5, 1))), 1.6 * ease(k(t, M.fuerte, 0.8)) * (1 - ease(k(t, M.consejo - 0.5, 1))));
 const rebalsa = t => ease(k(t, M.rebalsa - 0.4, 0.5)) * (1 - ease(k(t, M.op + 1.0, 1.0)));
 const tapado = t => ease(k(t, M.silicona + 0.1, 0.5)) * (1 - ease(k(t, M.limpios + 0.2, 0.6)));
 
