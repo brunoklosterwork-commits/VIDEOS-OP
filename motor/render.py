@@ -68,7 +68,7 @@ def stills(html, times):
 def video(html, dur, out, voz=None, sfx=None, sfx_gain=1.0):
     tmp = Path(out).with_suffix('.mudo.tmp.mp4')
     ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'image2pipe', '-framerate', str(FPS), '-c:v', 'mjpeg', '-i', '-',
-                           '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-r', str(FPS), str(tmp)],
+                           '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-maxrate', '14M', '-bufsize', '28M', '-pix_fmt', 'yuv420p', '-r', str(FPS), str(tmp)],
                           stdin=subprocess.PIPE)
     n = round(dur * FPS); t0 = time.time()
     with sync_playwright() as p:

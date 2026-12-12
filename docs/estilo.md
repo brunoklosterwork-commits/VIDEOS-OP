@@ -85,3 +85,15 @@ Referencias: @autoperforantestel.ben "Cada tornillo es un agujero en tu techo" y
 - Voz: masculina grave, tono técnico-documental (no Sofía en esta serie).
 - A mitad del video: botón "Seguir" animado que se toca ("Seguinos para aprender a elegir aberturas").
 - Estructura: gancho sobre un detalle chico con consecuencia grande → cómo funciona → [Seguir] → el problema → la solución.
+
+## Fondos (desde el 11 y 12)
+- Gradiente infinito tipo estudio (sin horizonte), foco de luz que deriva despacio, viñeta suave (`motor/fondos.js: infinito`).
+- Líneas finas que fluyen lento (`lineas`), en zonas libres de la pantalla (arriba en estudio claro, abajo en fondos oscuros).
+- Granulado suave sobre todo el cuadro (`granulado`, 0.08–0.09).
+- Ganchos siempre con movimiento desde el primer frame (cámara que entra/sale, piezas que se mueven). Todo en 3D.
+
+## Datos de producto (confirmados por Bruno, 11/12)
+- Vidrio que más sale: **laminado 3+3** (dos vidrios de 3 mm con lámina PVB). Priorizarlo en guiones y comparativas.
+- DVH también lo trabajan, pero no es el eje.
+- Desagües: hacen más de uno y también en el riel.
+- Confirmado: Módena lleva burletes EPDM y ruedas con rulemán ("siempre usamos lo mejor").

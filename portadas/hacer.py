@@ -18,6 +18,8 @@ P = [  # carpeta, número, título (líneas), rubro
     ('07-ventana-llora', '07', ['Condensación', 'en carpinterías'], 'Aberturas · DVH'),
     ('08-aire-no-enfria', '08', ['Ganancia térmica', 'en verano'], 'Aberturas · Eficiencia'),
     ('09-placard-no-alcanza', '09', ['Diseño interior', 'de placares'], 'Muebles · Melamina'),
+    ('11-desagues', '11', ['Desagües', 'en corredizas'], 'Aberturas · Detalle'),
+    ('12-dos-ventanas', '12', ['Dos ventanas', 'idénticas'], 'Aberturas · Comparativa'),
 ]
 
 logo = Image.open('../marca/logo-op-nuevo.png').convert('RGBA').crop((220, 220, 860, 840))

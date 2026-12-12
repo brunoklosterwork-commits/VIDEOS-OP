@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ease, easeOut, rebote, k, cargarTiempos, subtitulos, dibujarSub, PAL } from '../../motor/op.js';
 import { rgb, lerp, mix, rnd, logoListo, logoGrande, firma } from '../../motor/noche.js';
+import { infinito, lineas, granulado } from '../../motor/fondos.js';
 
 const W = 1080, H = 1920;
 const out = document.getElementById('c'), ctx = out.getContext('2d');
@@ -258,13 +259,14 @@ function actualizar(t) {
 // ---------- 2D ----------
 function fondo(t) {
   const lab = enLab(t), az = ease(k(t, M.dentro + 0.3, 1.0));
-  const top = lab ? [22, 50, 92] : mix([236, 230, 220], [205, 196, 182], az * 0.6), bot = lab ? [9, 22, 46] : mix([196, 186, 170], [150, 140, 126], az * 0.6);
-  const gr = ctx.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, rgb(top)); gr.addColorStop(1, rgb(bot)); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
-  if (lab) { ctx.strokeStyle = 'rgba(140,190,255,0.09)'; ctx.lineWidth = 1;
-    for (let x = 0; x <= W; x += 60) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); ctx.stroke(); }
-    for (let y = 0; y <= H; y += 60) { ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); ctx.stroke(); }
-    ctx.setLineDash([10, 12]); ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.beginPath(); ctx.moveTo(540, 420); ctx.lineTo(540, 1120); ctx.stroke(); ctx.setLineDash([]); }
-  else { const r = ctx.createRadialGradient(W / 2, 760, 50, W / 2, 760, 900); r.addColorStop(0, 'rgba(255,250,238,0.55)'); r.addColorStop(1, 'rgba(255,250,238,0)'); ctx.fillStyle = r; ctx.fillRect(0, 0, W, H); }
+  if (lab) {
+    infinito(ctx, t, { arriba: [26, 58, 108], abajo: [7, 16, 38], luz: [90, 150, 255], luzA: 0.32, cy: 760, vineta: 0.4 });
+    lineas(ctx, t, { color: [140, 195, 255], alfa: 0.38, y0: 1420, amp: 340, vel: 0.16, ancho: 2 });
+    ctx.setLineDash([10, 12]); ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.moveTo(540, 420); ctx.lineTo(540, 1120); ctx.stroke(); ctx.setLineDash([]);
+  } else {
+    infinito(ctx, t, { arriba: mix([240, 235, 226], [222, 214, 202], az), abajo: mix([200, 190, 174], [176, 166, 150], az), luz: [255, 250, 238], luzA: 0.55, cy: 700, vineta: 0.2 });
+    lineas(ctx, t, { color: [150, 128, 100], alfa: 0.26, y0: 640, amp: 300, vel: 0.14, inclinacion: -0.12, ancho: 2 });
+  }
   const ff = k(t, M.cinco - 0.1, 1.1); if (ff > 0 && ff < 1) { ctx.fillStyle = `rgba(10,16,30,${0.45 * Math.abs(Math.sin(ff * Math.PI * 4))})`; ctx.fillRect(0, 0, W, H); }
 }
 function titulo(txt, y, p, tam, acentos, oscuro) {
@@ -338,6 +340,7 @@ function draw(t) {
     titulo('Que valga cada peso.', 1000, k(t, M.peso, 0.5), 64, ['peso.'], false); logoGrande(ctx, W / 2, 1400, 150, easeOut(k(t, M.peso + 0.6, 0.5))); }
   if (t < M.compra) { ctx.save(); if (!lab) ctx.filter = 'invert(1)'; firma(ctx, 0.9); ctx.restore(); }
   if (t < M.compra) dibujarSub(ctx, SUBS, t, ['idénticas', 'doble', 'diferencia', 'iguales', 'dentro', 'vidrio', 'burletes', 'EPDM', 'ruedas', 'rulemán', 'desagües', 'riel', 'cinco', 'años', 'empaña', 'agua', 'igual']);
+  granulado(ctx, t, 0.09);
 }
 
 window.ready = Promise.all([init(), logoListo, document.fonts.load('800 76px "DM Sans"'), document.fonts.load('800 170px "DM Sans"'), document.fonts.load('600 34px "DM Sans"')])

@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ease, easeOut, rebote, k, cargarTiempos, subtitulos, dibujarSub, PAL } from '../../motor/op.js';
 import { rgb, lerp, mix, rnd, logoListo, logoGrande, firma } from '../../motor/noche.js';
+import { infinito, lineas, granulado } from '../../motor/fondos.js';
 
 const W = 1080, H = 1920;
 const out = document.getElementById('c'), ctx = out.getContext('2d');
@@ -170,12 +171,8 @@ function fondo(t) {
   const al = ease(k(t, M.fuerte + 1.5, 1.2)) * (1 - ease(k(t, M.op + 0.6, 1.0)));
   const ok = ease(k(t, M.op + 0.8, 1.0));
   const top = mix(mix(BG.lluvia[0], BG.alarma[0], al), BG.ok[0], ok * (1 - al)), bot = mix(mix(BG.lluvia[1], BG.alarma[1], al), BG.ok[1], ok * (1 - al));
-  const gr = ctx.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, rgb(top)); gr.addColorStop(1, rgb(bot));
-  ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
-  // bokeh suave
-  for (let i = 0; i < 14; i++) { const x = rnd(i) * W, y = rnd(i + 4) * H * 0.7, r = 60 + rnd(i + 8) * 140;
-    const b = ctx.createRadialGradient(x, y, 0, x, y, r); b.addColorStop(0, `rgba(200,225,255,${0.05 + 0.05 * rnd(i + 2)})`); b.addColorStop(1, 'rgba(200,225,255,0)');
-    ctx.fillStyle = b; ctx.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  infinito(ctx, t, { arriba: top, abajo: bot, luz: mix([200, 225, 255], [255, 170, 160], al), luzA: 0.28, cy: 780, vineta: 0.38 });
+  lineas(ctx, t, { color: [205, 228, 255], alfa: 0.3, y0: 1500, amp: 320, vel: 0.15, ancho: 2 });
 }
 function lluvia2D(t, frente) {
   const ll = lluvia(t); if (ll <= 0.02) return;
@@ -252,6 +249,7 @@ function draw(t) {
   if (t < M.fin) firma(ctx, 0.9);
   logoGrande(ctx, W / 2, 1420, 150, easeOut(k(t, M.fin, 0.5)));
   dibujarSub(ctx, SUBS, t, ['agujeritos', 'defecto', 'agua', 'llueve', 'riel', 'ranuras', 'afuera', 'problema', 'solo', 'fuerte', 'rebalsa', 'adentro', 'desagües', 'silicona', 'limpios', 'OP']);
+  granulado(ctx, t, 0.08);
 }
 
 window.ready = Promise.all([init(), logoListo, document.fonts.load('800 80px "DM Sans"'), document.fonts.load('600 34px "DM Sans"')]).then(() => document.fonts.ready);
