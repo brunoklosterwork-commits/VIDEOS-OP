@@ -97,3 +97,12 @@ Referencias: @autoperforantestel.ben "Cada tornillo es un agujero en tu techo" y
 - DVH también lo trabajan, pero no es el eje.
 - Desagües: hacen más de uno y también en el riel.
 - Confirmado: Módena lleva burletes EPDM y ruedas con rulemán ("siempre usamos lo mejor").
+
+## Datos de la web opsistemas.co (12/12)
+- Puerta placa **línea K64**: placa de MDF melamínico 5,5 mm, marco de aluminio (Módena), **cerradura magnética**, incluye herrajes.
+- A medida hasta 2,50 m de alto × 1 m de ancho (a medida cuesta más que estándar).
+- Colocación: hasta 15 minutos por puerta, sin ajustes extra.
+- Descuento comprando más de 5 puertas (presupuesto personalizado). Envíos solo a empresas/obras grandes; venta minorista Rosario y zona hasta Maciel.
+- Aberturas: líneas Módena y Herrero (banderola, puerta ciega, corrediza, paño fijo, abatible, proyectante, puerta c/vidrio, mosquitero).
+- WhatsApp +54 3476 305096 · oppuertasplaca@gmail.com · San Lorenzo.
+- Dirección de guiones (12/12): problema/errores/tips → venta directa con CTA "Comentá PALABRA". Nada emotivo ni de folleto. Mezclar motion 3D + clips reales.
